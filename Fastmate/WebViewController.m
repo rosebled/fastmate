@@ -1,6 +1,5 @@
 #import "WebViewController.h"
 #import "UserDefaultsKeys.h"
-#import "FileDownloadManager.h"
 @import WebKit;
 
 @interface WKWebView (SyncBridge)
@@ -13,7 +12,6 @@
 @property (nonatomic, strong) WebViewDelegate *uiDelegate;
 @property (nonatomic, strong) WKUserContentController *userContentController;
 @property (nonatomic, strong) id currentURLObserver;
-@property (nonatomic, strong) FileDownloadManager *fileDownloadManager;
 @property (nonatomic, strong) NSURL *baseURL;
 @property (nonatomic, strong) NSTextField *linkPreviewTextField;
 @property (nonatomic, assign) CGFloat zoomLevel;
@@ -58,7 +56,6 @@
     webView.UIDelegate = self.uiDelegate;
 
     [webView addObserver:self forKeyPath:@"URL" options:NSKeyValueObservingOptionNew context:nil];
-    self.fileDownloadManager = [[FileDownloadManager alloc] init];
 }
 
 // Turns off a WebKit feature flag through the private feature list (as in Safari's Develop
@@ -116,18 +113,22 @@
 
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
     self.lastViewedUserContent = nil;
-    
-    if ([navigationAction.request.URL.host hasSuffix:@".fastmailusercontent.com"]) {
-        if ([self isDownloadRequest:navigationAction.request]) {
-            [self.fileDownloadManager addDownloadWithURL:navigationAction.request.URL];
-            decisionHandler(WKNavigationActionPolicyCancel);
+    NSURL *url = navigationAction.request.URL;
+    BOOL isPageContent = [@[@"about", @"data", @"blob"] containsObject:url.scheme.lowercaseString];
+
+    if ([url.host hasSuffix:@".fastmailusercontent.com"]) {
+        if (navigationAction.shouldPerformDownload || [self isDownloadRequest:navigationAction.request]) {
+            decisionHandler([self downloadPolicyForURL:url]);
         } else {
-            self.lastViewedUserContent = navigationAction.request.URL;
+            self.lastViewedUserContent = url;
             decisionHandler(WKNavigationActionPolicyAllow);
         }
-    } else if ([navigationAction.request.URL.host hasSuffix:@".fastmail.com"]) {
-        decisionHandler(WKNavigationActionPolicyAllow);
-    } else if ([@[@"about", @"data", @"blob"] containsObject:navigationAction.request.URL.scheme.lowercaseString]) {
+    } else if ([url.host hasSuffix:@".fastmail.com"]) {
+        decisionHandler(navigationAction.shouldPerformDownload ? [self downloadPolicyForURL:url] : WKNavigationActionPolicyAllow);
+    } else if (isPageContent && navigationAction.shouldPerformDownload) {
+        // A file the page made itself, like a link with a download attribute to a blob: or data: URL
+        decisionHandler(WKNavigationActionPolicyDownload);
+    } else if (isPageContent) {
         // Page-generated content (e.g. an about:blank iframe used for printing) has nothing to open externally:
         // let it load in a subframe, and ignore it in the main frame so Fastmail stays loaded
         BOOL isSubframe = navigationAction.targetFrame != nil && !navigationAction.targetFrame.isMainFrame;
@@ -136,20 +137,42 @@
         // Link isn't within fastmail.com, open externally
         NSWorkspaceOpenConfiguration *configuration = NSWorkspaceOpenConfiguration.configuration;
         configuration.activates = (navigationAction.modifierFlags & NSEventModifierFlagCommand) == 0;
-        [NSWorkspace.sharedWorkspace openURL:navigationAction.request.URL configuration:configuration completionHandler:nil];
+        [NSWorkspace.sharedWorkspace openURL:url configuration:configuration completionHandler:nil];
         decisionHandler(WKNavigationActionPolicyCancel);
     }
 }
 
-- (void)webView:(WKWebView *)webView decidePolicyForNavigationResponse:(WKNavigationResponse *)navigationResponse decisionHandler:(void (^)(WKNavigationResponsePolicy))decisionHandler{
-    NSHTTPURLResponse *response = (NSHTTPURLResponse *)navigationResponse.response;
-    NSArray *cookies =[NSHTTPCookie cookiesWithResponseHeaderFields:[response allHeaderFields] forURL:response.URL];
-
-    for (NSHTTPCookie *cookie in cookies) {
-        [[NSHTTPCookieStorage sharedHTTPCookieStorage] setCookie:cookie];
+// Downloads here, or with "Download using external browser" hands the URL to the default browser
+- (WKNavigationActionPolicy)downloadPolicyForURL:(NSURL *)url
+{
+    if ([DownloadManager shouldOpenInExternalBrowser:url]) {
+        [NSWorkspace.sharedWorkspace openURL:url];
+        return WKNavigationActionPolicyCancel;
     }
+    return WKNavigationActionPolicyDownload;
+}
 
+- (void)webView:(WKWebView *)webView decidePolicyForNavigationResponse:(WKNavigationResponse *)navigationResponse decisionHandler:(void (^)(WKNavigationResponsePolicy))decisionHandler {
+    // Content the web view can't show (like a zip file) is downloaded instead
+    if (!navigationResponse.canShowMIMEType) {
+        NSURL *url = navigationResponse.response.URL;
+        if ([DownloadManager shouldOpenInExternalBrowser:url]) {
+            [NSWorkspace.sharedWorkspace openURL:url];
+            decisionHandler(WKNavigationResponsePolicyCancel);
+        } else {
+            decisionHandler(WKNavigationResponsePolicyDownload);
+        }
+        return;
+    }
     decisionHandler(WKNavigationResponsePolicyAllow);
+}
+
+- (void)webView:(WKWebView *)webView navigationAction:(WKNavigationAction *)navigationAction didBecomeDownload:(WKDownload *)download {
+    [DownloadManager.shared add:download];
+}
+
+- (void)webView:(WKWebView *)webView navigationResponse:(WKNavigationResponse *)navigationResponse didBecomeDownload:(WKDownload *)download {
+    [DownloadManager.shared add:download];
 }
 
 /**

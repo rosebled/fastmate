@@ -105,15 +105,28 @@ extension WebViewDelegate: WKNavigationDelegate {
 
         // A temporary web view means we caught a link URL which Fastmail wants to open externally (like a new tab).
         // However, if  it's a user-added link to an e-mail, prefer to open it within Fastmate itself
-        let isFastmailLink = url.host?.hasSuffix(".fastmail.com") ?? false
+        let host = url.host ?? ""
+        let isFastmailLink = host.hasSuffix(".fastmail.com")
         let isEmailLink = isFastmailLink && url.path.hasPrefix("/mail/")
+        let isPageContent = ["about", "data", "blob"].contains(url.scheme?.lowercased() ?? "")
         if isEmailLink {
             requestHandler?(navigationAction.request)
-        } else if ["about", "data", "blob"].contains(url.scheme?.lowercased() ?? "") {
+        } else if navigationAction.shouldPerformDownload && (isFastmailLink || host.hasSuffix(".fastmailusercontent.com") || isPageContent) {
+            // A link with a download attribute that also opens a new window
+            if DownloadManager.shouldOpenInExternalBrowser(url) {
+                NSWorkspace.shared.open(url)
+                return .cancel
+            }
+            return .download
+        } else if isPageContent {
             // Page-generated content (e.g. window.open() for a print popup): nothing to open externally
         } else {
             NSWorkspace.shared.open(url)
         }
         return .cancel
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        DownloadManager.shared.add(download)
     }
 }

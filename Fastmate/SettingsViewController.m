@@ -42,7 +42,10 @@
 }
 
 -(IBAction)downloadsPathClicked:(id)sender {
-    [NSUserDefaults.standardUserDefaults setValue:[[_downloadsPathControl URL] path] forKey:DownloadsPathKey];
+    NSURL *url = self.downloadsPathControl.URL;
+    if (url) {
+        [DownloadManager setDownloadsFolder:url];
+    }
 }
 
 

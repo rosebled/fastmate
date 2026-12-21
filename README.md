@@ -45,6 +45,9 @@ Click Fastmate -> Preferences... -> User Scripts...
 
 this will open a Finder-window with a folder where you can put `.js` files with your custom scripts.
 
+## Downloads
+Attachments download with WebKit's built-in downloads into the folder set in Settings → Downloads (your Downloads folder by default), including files the page makes itself, like the download button in the PDF viewer. While a file downloads it's named `<name>.fmdownload` and shows a progress bar in Finder, where you can also cancel it. If a file with the same name already exists, Fastmate keeps both (`name-1.ext`), overwrites it, or asks, as set in Settings. If Fastmate can't write to a folder you chose before this version, choose it again in Settings → Downloads.
+
 ## AppleScript support
 
 Fastmate understands basic AppleScript commands: `get title` (current title), `get url` (current URL) and `javascript <string>` (execute arbitrary JavaScript in the webView):
