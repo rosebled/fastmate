@@ -93,8 +93,7 @@ Here's what Fastmate does read:
 - Web Notifications - Fastmate has a hook that simply forwards any web notifications to the OSX notification center. It does not read the contents of your notifications.
 - The background color of the Fastmail toolbar, to be able to match your chosen Fastmail-theme.
 
-Fastmate by default sends one network request outside of what Fastmail sends internally - it pings https://github.com/rosebled/fastmate/releases/latest
-once a week to inform you if a new version is available. You can opt out of this in the settings.
+Fastmate by default sends one network request outside of what Fastmail sends internally: once a week, Sparkle reads https://raw.githubusercontent.com/rosebled/fastmate/master/appcast.xml to see if a new version is available (and downloads it from GitHub releases if you choose to install it). You can opt out of this in the settings.
 
 ## Disclaimer
 Fastmate is not affilated with Fastmail in any way. This is a project I work on in my free time,
