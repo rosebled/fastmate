@@ -100,7 +100,13 @@ extension WebViewDelegate: WKNavigationDelegate {
             preconditionFailure("This navigation delegate is currently only used to capture temp web view events")
         }
 
-        defer { temporaryWebView = nil }
+        // The temporary web view has to outlive a download it starts, until didBecome below
+        var keepTemporaryWebView = false
+        defer {
+            if !keepTemporaryWebView {
+                temporaryWebView = nil
+            }
+        }
         guard let url = navigationAction.request.url else { return .cancel }
 
         // A temporary web view means we caught a link URL which Fastmail wants to open externally (like a new tab).
@@ -117,6 +123,7 @@ extension WebViewDelegate: WKNavigationDelegate {
                 NSWorkspace.shared.open(url)
                 return .cancel
             }
+            keepTemporaryWebView = true
             return .download
         } else if isPageContent {
             // Page-generated content (e.g. window.open() for a print popup): nothing to open externally
@@ -128,5 +135,8 @@ extension WebViewDelegate: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
         DownloadManager.shared.add(download)
+        if webView == temporaryWebView {
+            temporaryWebView = nil
+        }
     }
 }

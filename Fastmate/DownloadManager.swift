@@ -54,12 +54,20 @@ import WebKit
     /// Remembers the downloads folder picked in settings. A security-scoped bookmark keeps access
     /// to a folder outside Downloads after the app is relaunched (the sandbox only grants it until then).
     @objc static func setDownloadsFolder(_ url: URL) {
-        UserDefaults.standard.downloadsPath = url.path
+        let defaults = UserDefaults.standard
+        let previousPath = defaults.downloadsPath
+        defaults.downloadsPath = url.path
         if let bookmark = try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
-            UserDefaults.standard.set(bookmark, forKey: downloadsFolderBookmarkKey)
-        } else {
-            UserDefaults.standard.removeObject(forKey: downloadsFolderBookmarkKey)
+            defaults.set(bookmark, forKey: downloadsFolderBookmarkKey)
+        } else if !samePath(URL(fileURLWithPath: previousPath), url) {
+            // Picking the current folder again (without access to it this session) keeps its bookmark
+            defaults.removeObject(forKey: downloadsFolderBookmarkKey)
         }
+    }
+
+    /// File names on the default APFS volumes are case-insensitive
+    private static func samePath(_ a: URL, _ b: URL) -> Bool {
+        a.standardizedFileURL.path.lowercased() == b.standardizedFileURL.path.lowercased()
     }
 
     /// The downloads folder, and whether security-scoped access to it was started (which must be stopped later)
@@ -69,7 +77,7 @@ import WebKit
         if let bookmark = defaults.data(forKey: Self.downloadsFolderBookmarkKey) {
             var isStale = false
             if let url = try? URL(resolvingBookmarkData: bookmark, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &isStale),
-               url.standardizedFileURL.path == URL(fileURLWithPath: path).standardizedFileURL.path || isStale {
+               Self.samePath(url, URL(fileURLWithPath: path)) || isStale {
                 let accessing = url.startAccessingSecurityScopedResource()
                 if isStale {
                     Self.setDownloadsFolder(url)
@@ -97,7 +105,7 @@ import WebKit
 
     /// "name.ext", or if taken "name-1.ext", "name-2.ext"…, skipping names other downloads are using
     private func availableURL(in folder: URL, for name: String, excluding item: Item) -> URL {
-        let reserved = Set(items.values.filter { $0 !== item }.compactMap { $0.finalURL?.path })
+        let reserved = Set(items.values.filter { $0 !== item }.compactMap { $0.finalURL?.path.lowercased() })
         let base = (name as NSString).deletingPathExtension
         let ext = (name as NSString).pathExtension
         var candidate = name
@@ -107,7 +115,7 @@ import WebKit
             let partial = url.appendingPathExtension(Self.partialExtension)
             if !FileManager.default.fileExists(atPath: url.path),
                !FileManager.default.fileExists(atPath: partial.path),
-               !reserved.contains(url.path) {
+               !reserved.contains(url.path.lowercased()) {
                 return url
             }
             candidate = ext.isEmpty ? "\(base)-\(index)" : "\(base)-\(index).\(ext)"
@@ -163,6 +171,13 @@ import WebKit
         item.behavior = behavior
         let finalURL = behavior == .overwrite ? folder.appendingPathComponent(name) : availableURL(in: folder, for: name, excluding: item)
         let partialURL = finalURL.appendingPathExtension(Self.partialExtension)
+        // Overwriting a file another download is still writing (e.g. its "name-1.ext")
+        if items.values.contains(where: { $0 !== item && $0.finalURL.map { Self.samePath($0, finalURL) } == true }) {
+            showAlert("File \"\(finalURL.lastPathComponent)\" is already being downloaded", for: item.download)
+            finish(item)
+            completionHandler(nil)
+            return
+        }
         // A partial file left behind by an earlier run would make WebKit refuse the destination
         try? FileManager.default.removeItem(at: partialURL)
         // WebKit gives up without calling back when it can't write to the folder, so check first
@@ -189,8 +204,11 @@ import WebKit
         progress.fileURL = partialURL
         progress.isPausable = false
         progress.isCancellable = true
-        progress.cancellationHandler = { [weak download = item.download] in
-            DispatchQueue.main.async { download?.cancel(nil) }
+        progress.cancellationHandler = { [weak self, weak item] in
+            DispatchQueue.main.async {
+                guard let self, let item else { return }
+                self.cancel(item)
+            }
         }
         let source = item.download.progress
         item.observations = [
@@ -205,6 +223,20 @@ import WebKit
         ]
         progress.publish()
         item.progress = progress
+    }
+
+    /// Cancels a download. WebKit doesn't call download(_:didFailWithError:resumeData:) for this.
+    private func cancel(_ item: Item) {
+        guard items[ObjectIdentifier(item.download)] === item else { return }
+        item.download.cancel { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self, self.items[ObjectIdentifier(item.download)] === item else { return }
+                if let partialURL = item.partialURL {
+                    try? FileManager.default.removeItem(at: partialURL)
+                }
+                self.finish(item)
+            }
+        }
     }
 
     /// Ends a download: stops progress, folder access, and forgets it
@@ -257,7 +289,9 @@ extension DownloadManager: WKDownloadDelegate {
         item.folder = folder
         item.accessingSecurityScope = accessing
 
-        let isAlreadyDownloading = items.values.contains { $0 !== item && $0.name == name && $0.folder?.path == folder.path }
+        let isAlreadyDownloading = items.values.contains {
+            $0 !== item && $0.name?.lowercased() == name.lowercased() && $0.folder.map { Self.samePath($0, folder) } == true
+        }
         if isAlreadyDownloading {
             showAlert("File \"\(name)\" is already being downloaded", for: download)
             finish(item)
