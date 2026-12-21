@@ -164,7 +164,7 @@
     if ([NSUserDefaults.standardUserDefaults boolForKey:ShouldOpenSafeDownloadsKey]) {
         NSSet *safeExtensions = [NSSet setWithArray:@[@"doc",@"docx",@"ppt",@"pptx",@"xls",@"xlsx",@"pdf",@"png",@"jpg",@"jpeg"]];
         if ([safeExtensions containsObject:[self.downloadedPath.pathExtension lowercaseString]]) {
-            [NSWorkspace.sharedWorkspace openFile:self.downloadedPath];
+            [NSWorkspace.sharedWorkspace openURL:[NSURL fileURLWithPath:self.downloadedPath]];
         }
     }
 

@@ -39,7 +39,7 @@
 
 - (void)checkForUpdates
 {
-    [[self.session dataTaskWithURL:[NSURL URLWithString:@"https://github.com/joelekstrom/fastmate/releases/latest"]] resume];
+    [[self.session dataTaskWithURL:[NSURL URLWithString:@"https://github.com/rosebled/fastmate/releases/latest"]] resume];
 }
 
 - (void)URLSession:(NSURLSession *)session
@@ -55,8 +55,13 @@ willPerformHTTPRedirection:(NSHTTPURLResponse *)response
     NSString *currentVersion = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
     currentVersion = [NSString stringWithFormat:@"v%@", currentVersion];
     NSString *latestVersion = request.URL.lastPathComponent;
+    if (![latestVersion hasPrefix:@"v"]) {
+        // No release yet: /releases/latest redirects to /releases instead of a tag
+        [self.delegate versionCheckerDidNotFindNewVersion];
+        return;
+    }
 
-    switch ([latestVersion compare:currentVersion]) {
+    switch ([latestVersion compare:currentVersion options:NSNumericSearch]) {
         case NSOrderedSame:
         case NSOrderedAscending:
             [self.delegate versionCheckerDidNotFindNewVersion]; break;

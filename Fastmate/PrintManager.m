@@ -2,6 +2,8 @@
 @import WebKit;
 @import PDFKit;
 
+// Legacy WebView is still used for email printing because WKWebView printing
+// has no header/footer drawing hooks.
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
@@ -160,17 +162,7 @@
 
 - (NSPrintOperation *)printOperationForWKWebView:(WKWebView *)webView
 {
-    NSPrintOperation *operation = nil;
-    if (@available(macOS 11.0, *)) {
-        operation = [webView printOperationWithPrintInfo:_printInfo];
-    } else {
-        SEL printSelector = NSSelectorFromString(@"_printOperationWithPrintInfo:");
-        if ([webView respondsToSelector:printSelector]) {
-            IMP imp = [webView methodForSelector:printSelector];
-            NSPrintOperation *(*func)(id, SEL, NSPrintInfo *) = (void *)imp;
-            operation = func(webView, printSelector, _printInfo);
-        }
-    }
+    NSPrintOperation *operation = [webView printOperationWithPrintInfo:_printInfo];
     operation.view.frame = webView.bounds;
     return operation;
 }

@@ -34,7 +34,7 @@
 }
 
 - (IBAction)openUserScriptsFolder:(id)sender {
-    [NSWorkspace.sharedWorkspace openFile:[NSHomeDirectory() stringByAppendingPathComponent:@"userscripts"]];
+    [NSWorkspace.sharedWorkspace openURL:[NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"userscripts"] isDirectory:YES]];
 }
 
 - (IBAction)downloadBehaviorButtonSelected:(NSButton *)sender {

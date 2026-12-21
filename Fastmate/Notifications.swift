@@ -48,7 +48,7 @@ extension FastmateNotificationCenter: UNUserNotificationCenterDelegate {
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        .alert
+        [.banner, .list]
     }
 }
 

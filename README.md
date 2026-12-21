@@ -3,6 +3,8 @@
 
 A native [Fastmail](https://www.fastmail.com/)-wrapper for Mac.
 
+> This is a maintained fork of [joelekstrom/fastmate](https://github.com/joelekstrom/fastmate), updated to build with current Xcode and run on current macOS.
+
 ## Features
 - Desktop notifications for new mail
 - Handles e-mail (mailto:) links
@@ -17,21 +19,23 @@ A native [Fastmail](https://www.fastmail.com/)-wrapper for Mac.
 
 ## Installation
 
-Pre-built binaries can be found on the [release page](https://github.com/joelekstrom/fastmate/releases). To build it yourself you need to have Xcode and either disable code signing or change the bundle identifier to something else prior to compiling.
+Fastmate requires macOS 12 (Monterey) or newer.
 
-Fastmate requires macOS 10.15 (Catalina) or newer since version 1.8.1. If you're running an older macOS, please download [v1.8.0](https://github.com/joelekstrom/fastmate/releases/tag/v1.8.0).
-
-A Homebrew cask is available at [rajiv/homebrew-fastmate](https://github.com/rajiv/homebrew-fastmate). Fastmate can be installed using:
+To build it, open `Fastmate.xcodeproj` in Xcode and build the `Fastmate` scheme, or run:
 
 ```shell-script
-brew install rajiv/fastmate/fastmate
+xcodebuild -project Fastmate.xcodeproj -scheme Fastmate -configuration Release -derivedDataPath build
 ```
+
+The app ends up in `build/Build/Products/Release/Fastmate.app`. It's signed ad hoc (to run locally); set your own team in the target's Signing settings to distribute it.
+
+Older pre-built binaries (v1.9.1 and earlier, for macOS 10.15+) are on the [upstream release page](https://github.com/joelekstrom/fastmate/releases).
 
 ## Enabling push notifications
 For Fastmate to receive push notifications for new e-mail, it has to be enabled within the _Fastmail_ settings from within Fastmate. It's disabled by default. Click the Fastmail logo in the top left of the window -> Settings -> Notifications -> check "Show a notification" for new messages.
 
 ## Enabling Status Bar and Dock Notifications
-Upon installation, Fastmate should prompt you to allow notifications.  If this was missed, or you find your status bar and dock notifications are not working, please check the Fastmate-specific notification settings within MacOS by going to System Preferences->Notifications & Focus and ensure that "Allow Notifications" is enabled for Fastmate.  For more information on these features, please see https://github.com/joelekstrom/fastmate/discussions/60
+Upon installation, Fastmate should prompt you to allow notifications.  If this was missed, or you find your status bar and dock notifications are not working, please check the Fastmate-specific notification settings within MacOS by going to System Settings → Notifications and ensure that "Allow Notifications" is enabled for Fastmate.  For more information on these features, please see https://github.com/joelekstrom/fastmate/discussions/60
 
 ## Setting as default e-mail software
 If you want Fastmate to be the handler of `mailto://`-links, follow the guide at https://support.apple.com/en-us/HT201607 and choose Fastmate as "Default e-mail reader".
