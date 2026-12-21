@@ -5,6 +5,7 @@
 @interface PrintManager()
 
 @property (nonatomic, strong) NSPrintInfo *printInfo;
+@property (nonatomic, strong, nullable) NSURLSessionDataTask *pdfFetchTask;
 
 @end
 
@@ -40,8 +41,17 @@
     if (attachment && [attachment.absoluteString rangeOfString:@".pdf" options:NSCaseInsensitiveSearch].location != NSNotFound) {
         // If user is viewing a PDF attachment, print the PDF itself. Fetch it off the main thread,
         // and fall back to printing the page if it can't be loaded or printed.
-        [[NSURLSession.sharedSession dataTaskWithURL:attachment completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        if (self.pdfFetchTask != nil || ![self canShowPrintSheetForWebView:webView]) {
+            return;
+        }
+        __weak WebViewController *weakController = controller;
+        self.pdfFetchTask = [NSURLSession.sharedSession dataTaskWithURL:attachment completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
             dispatch_async(dispatch_get_main_queue(), ^{
+                self.pdfFetchTask = nil;
+                // Drop the result if the user has moved on from this attachment meanwhile
+                if (![weakController.currentlyViewedAttachment isEqual:attachment]) {
+                    return;
+                }
                 PDFDocument *document = data ? [[PDFDocument alloc] initWithData:data] : nil;
                 NSPrintOperation *operation = [document printOperationForPrintInfo:self.printInfo scalingMode:kPDFPrintPageScaleToFit autoRotate:YES];
                 if (operation) {
@@ -50,7 +60,8 @@
                     [self printWebView:webView frame:nil];
                 }
             });
-        }] resume];
+        }];
+        [self.pdfFetchTask resume];
         return;
     }
 
@@ -81,13 +92,24 @@
     operation.jobTitle = [self emailTitleFromPageTitle:webView.title] ?: webView.title;
     operation.showsPrintPanel = YES;
     operation.showsProgressPanel = YES;
-    NSWindow *window = webView.window ?: NSApp.mainWindow;
-    if (window == nil || window.attachedSheet != nil || NSPrintOperation.currentOperation != nil) {
-        // No window to attach the print sheet to, or a sheet or print job is already showing
+    if (![self canShowPrintSheetForWebView:webView]) {
         return;
     }
+    NSWindow *window = [self windowForWebView:webView];
     // Must run modally for a window: WKWebView renders print pages asynchronously
     [operation runOperationModalForWindow:window delegate:nil didRunSelector:nil contextInfo:nil];
+}
+
+- (nullable NSWindow *)windowForWebView:(WKWebView *)webView
+{
+    return webView.window ?: NSApp.mainWindow;
+}
+
+/// False when there's no window to attach the print sheet to, or a sheet or print job is already showing
+- (BOOL)canShowPrintSheetForWebView:(WKWebView *)webView
+{
+    NSWindow *window = [self windowForWebView:webView];
+    return window != nil && window.attachedSheet == nil && NSPrintOperation.currentOperation == nil;
 }
 
 - (nullable NSString *)emailTitleFromPageTitle:(nullable NSString *)title
