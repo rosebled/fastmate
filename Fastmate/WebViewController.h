@@ -19,6 +19,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong) NSDictionary<NSString *, NSNumber *> *mailboxes; // Name -> unreadCount
 @property (nonatomic, strong, nullable) NSURL *currentlyViewedAttachment;
 
+/// Receives the page's "Notification" (post) and "NotificationClose" (remove) messages
 @property (nonatomic, copy, nullable) void (^notificationHandler)(WKScriptMessage *);
 
 @end

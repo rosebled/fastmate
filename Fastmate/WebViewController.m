@@ -224,6 +224,7 @@
 - (void)configureUserContentController {
     self.userContentController = [WKUserContentController new];
     [self.userContentController addScriptMessageHandler:self name:@"Notification"];
+    [self.userContentController addScriptMessageHandler:self name:@"NotificationClose"];
     [self.userContentController addScriptMessageHandler:self name:@"LinkHover"];
     [self.userContentController addScriptMessageHandler:self name:@"DocumentDidChange"];
 
@@ -249,7 +250,7 @@
 }
 
 - (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {
-    if ([message.name isEqualToString:@"Notification"]) {
+    if ([message.name isEqualToString:@"Notification"] || [message.name isEqualToString:@"NotificationClose"]) {
         [self postNotificationForMessage:message];
     } else if ([message.name isEqualToString:@"LinkHover"]) {
         [self handleLinkHoverMessage:message];
@@ -322,7 +323,7 @@
 
 - (void)handleNotificationClickWithIdentifier:(NSString *)identifier {
     dispatch_async(dispatch_get_main_queue(), ^{
-        [self.webView evaluateJavaScript:[NSString stringWithFormat:@"Fastmate.handleNotificationClick(\"%@\")", identifier] completionHandler:nil];
+        [self.webView callAsyncJavaScript:@"Fastmate.handleNotificationClick(id)" arguments:@{@"id": identifier} inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:nil];
     });
 }
 

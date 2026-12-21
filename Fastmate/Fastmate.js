@@ -36,15 +36,20 @@ var Fastmate = {
         var result = {};
         for (var i = 0; i < mailboxes.length; ++i) {
             var mailbox = mailboxes[i];
-            if (mailbox.classList.contains("v-MailboxSource--drafts") || mailbox.classList.contains("v-MailboxSource--scheduled")) {
-                continue; // Exclude drafts folder in count
+            // Drafts and Scheduled aren't new mail; Spam and Trash are mail you don't need to read
+            var excluded = ["drafts", "scheduled", "junk", "trash"];
+            if (excluded.some(function(role) { return mailbox.classList.contains("v-MailboxSource--" + role); })) {
+                continue;
             }
             var labelElement = mailbox.getElementsByClassName("app-source-name")[0];
+            if (!labelElement) {
+                continue;
+            }
             var badgeElement = mailbox.getElementsByClassName("v-MailboxSource-badge")[0];
-            var name = labelElement.innerHTML;
+            var name = labelElement.textContent.trim();
             var count = 0;
             if (badgeElement) {
-                var c = parseInt(badgeElement.innerHTML);
+                var c = parseInt(badgeElement.textContent.replace(/[^0-9]/g, ""), 10);
                 count = isNaN(c) ? 0 : c;
             }
             result[name] = count;
@@ -52,20 +57,34 @@ var Fastmate = {
         return result;
     },
 
-    notificationClickHandlers: {}, // notificationID -> function
+    notifications: {}, // notification ID -> the page's Notification object, until clicked or closed
 
+    // Called by the app when the user clicks a notification: runs the page's click handlers
+    // (onclick and addEventListener('click')), which open the e-mail
     handleNotificationClick: function(id) {
-        var handler = Fastmate.notificationClickHandlers[id]();
-        if (handler) handler();
+        var notification = Fastmate.notifications[id];
+        delete Fastmate.notifications[id];
+        if (notification) {
+            notification.dispatchEvent(new Event("click"));
+        }
     },
     
     adjustV67Width: function() {
         document.getElementById("v67").style.maxWidth = "100%";
     },
 
+    // Fastmail's DOM changes constantly; tell the app at most every 300 ms
+    documentDidChangeTimer: null,
+
     documentDidChange: function() {
-        window.webkit.messageHandlers.DocumentDidChange.postMessage(null);
-        Fastmate.addLinkMouseListeners()
+        if (Fastmate.documentDidChangeTimer !== null) {
+            return;
+        }
+        Fastmate.documentDidChangeTimer = setTimeout(function() {
+            Fastmate.documentDidChangeTimer = null;
+            window.webkit.messageHandlers.DocumentDidChange.postMessage(null);
+            Fastmate.addLinkMouseListeners();
+        }, 300);
     },
 
     // Adds mouse enter/exit listeners to all <a> elements inside the e-mail message body
@@ -89,30 +108,68 @@ var Fastmate = {
 };
 
 /**
- Web Notification observering
+ Web Notifications
 
- Since Web Notifications are not natively supported by WKWebView, we hook into the
- notification function and post a webkit message handler instead.
+ WKWebView doesn't show Web Notifications, so we replace the Notification constructor:
+ each notification is sent to the app, which posts it to Notification Center. The page
+ still gets a real Notification object, so its onclick/addEventListener handlers run
+ when the user clicks the notification in Notification Center, and close() removes it.
 
- We also set the notification permission to 'granted' since WKWebView doesn't
- have a built in way to ask for permission.
+ Permission always reads as granted: whether notifications show is up to macOS's
+ notification settings for Fastmate.
 */
-var originalNotification = Notification;
-var notificationID = 0;
-Notification = function(title, options) {
-    ++notificationID;
-    var n = new originalNotification(title, options);
-    Object.defineProperty(n, "onclick", { set: function(value) { Fastmate.notificationClickHandlers[notificationID.toString()] = value; }});
-    var message = {
-        "title": title,
-        "options": options,
-        "notificationID": notificationID
-    };
-    window.webkit.messageHandlers.Notification.postMessage(JSON.stringify(message));
-    return n;
-}
+(function() {
+    var NativeNotification = window.Notification;
+    // IDs must stay unique across page reloads, because delivered notifications outlive the page
+    var idPrefix = Date.now().toString(36) + "-";
+    var nextID = 0;
 
-Object.defineProperty(Notification, 'permission', { value: 'granted', writable: false });
+    function FastmateNotification(title, options) {
+        var id = idPrefix + (++nextID);
+        var notification;
+        try {
+            notification = new NativeNotification(title, options);
+        } catch (e) {
+            notification = new EventTarget();
+        }
+
+        var nativeClose = notification.close;
+        notification.close = function() {
+            delete Fastmate.notifications[id];
+            window.webkit.messageHandlers.NotificationClose.postMessage(id);
+            if (nativeClose) {
+                nativeClose.call(notification);
+            }
+        };
+
+        Fastmate.notifications[id] = notification;
+        // Fastmail rarely closes its notifications; keep only the most recent ones clickable
+        var ids = Object.keys(Fastmate.notifications);
+        for (var i = 0; i < ids.length - 50; ++i) {
+            delete Fastmate.notifications[ids[i]];
+        }
+        window.webkit.messageHandlers.Notification.postMessage(JSON.stringify({
+            "title": String(title),
+            "options": { "body": options && options.body ? String(options.body) : null },
+            "notificationID": id
+        }));
+        return notification;
+    }
+
+    if (NativeNotification) {
+        FastmateNotification.prototype = NativeNotification.prototype;
+    }
+    Object.defineProperty(FastmateNotification, "permission", { get: function() { return "granted"; } });
+    Object.defineProperty(FastmateNotification, "maxActions", { get: function() { return 0; } });
+    FastmateNotification.requestPermission = function(callback) {
+        if (typeof callback === "function") {
+            callback("granted");
+        }
+        return Promise.resolve("granted");
+    };
+
+    window.Notification = FastmateNotification;
+})();
 
 
 /**

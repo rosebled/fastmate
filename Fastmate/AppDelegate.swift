@@ -21,7 +21,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var router = URLRouter()
 
     @Published var mainWebViewController: WebViewController? {
-        didSet { mainWebViewController?.notificationHandler = notificationCenter.postNotifification(for:) }
+        didSet {
+            mainWebViewController?.notificationHandler = { [notificationCenter] message in
+                if message.name == "NotificationClose" {
+                    notificationCenter.removeNotification(for: message)
+                } else {
+                    notificationCenter.postNotifification(for: message)
+                }
+            }
+        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -43,6 +51,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             .share()
 
         dockBadgeLabelPublisher(with: unreadCountPublisher.eraseToAnyPublisher())
+            .removeDuplicates()
             .assign(to: \.badgeLabel, on: NSApplication.shared.dockTile)
             .store(in: &subscriptions)
 
