@@ -29,7 +29,10 @@ extension WebViewController {
             .replaceNil(with: 0)
 
         let allFoldersCount = publisher(for: \.mailboxes)
-            .map(\.unreadCount)
+            .map { [weak self] mailboxes in
+                let excluded = Set(self?.mailboxesExcludedFromTotal ?? [])
+                return mailboxes.filter { !excluded.contains($0.key) }.unreadCount
+            }
 
         let watchedFolders = UserDefaults.standard.publisher(for: \.watchedFolders)
             .map { $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }}

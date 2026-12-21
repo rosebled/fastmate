@@ -17,6 +17,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)reload;
 
 @property (nonatomic, strong) NSDictionary<NSString *, NSNumber *> *mailboxes; // Name -> unreadCount
+@property (nonatomic, strong) NSArray<NSString *> *mailboxesExcludedFromTotal; // Spam and Trash: not in the all-folders count
 @property (nonatomic, strong, nullable) NSURL *currentlyViewedAttachment;
 
 /// Receives the page's "Notification" (post) and "NotificationClose" (remove) messages

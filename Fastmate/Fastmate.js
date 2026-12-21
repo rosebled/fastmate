@@ -31,14 +31,18 @@ var Fastmate = {
         return color;
     },
 
+    // Returns { counts: folder name -> unread count, excludedFromTotal: [folder names] }
     getMailboxUnreadCounts: function() {
         var mailboxes = document.getElementsByClassName("v-MailboxSource");
-        var result = {};
+        var hasRole = function(mailbox, roles) {
+            return roles.some(function(role) { return mailbox.classList.contains("v-MailboxSource--" + role); });
+        };
+        var counts = {};
+        var excludedFromTotal = [];
         for (var i = 0; i < mailboxes.length; ++i) {
             var mailbox = mailboxes[i];
-            // Drafts and Scheduled aren't new mail; Spam and Trash are mail you don't need to read
-            var excluded = ["drafts", "scheduled", "junk", "trash"];
-            if (excluded.some(function(role) { return mailbox.classList.contains("v-MailboxSource--" + role); })) {
+            // Drafts and Scheduled hold mail you haven't sent yet, so they never count
+            if (hasRole(mailbox, ["drafts", "scheduled"])) {
                 continue;
             }
             var labelElement = mailbox.getElementsByClassName("app-source-name")[0];
@@ -52,9 +56,13 @@ var Fastmate = {
                 var c = parseInt(badgeElement.textContent.replace(/[^0-9]/g, ""), 10);
                 count = isNaN(c) ? 0 : c;
             }
-            result[name] = count;
+            counts[name] = count;
+            // Spam and Trash are left out of the all-folders count, but can still be chosen as specific folders
+            if (hasRole(mailbox, ["junk", "trash"])) {
+                excludedFromTotal.push(name);
+            }
         }
-        return result;
+        return { counts: counts, excludedFromTotal: excludedFromTotal };
     },
 
     notifications: {}, // notification ID -> the page's Notification object, until clicked or closed
@@ -163,9 +171,10 @@ var Fastmate = {
 
         close() {
             var id = this._fastmateID;
-            if (!(id in Fastmate.notifications)) {
+            if (this._fastmateClosed) {
                 return;
             }
+            Object.defineProperty(this, "_fastmateClosed", { value: true });
             delete Fastmate.notifications[id];
             window.webkit.messageHandlers.NotificationClose.postMessage(id);
             this.dispatchEvent(new Event("close"));
@@ -196,7 +205,12 @@ var Fastmate = {
                     handlers.delete(this);
                 }
                 if (typeof handler === "function") {
-                    var listener = function(event) { return handler.call(this, event); };
+                    var listener = function(event) {
+                        // As in browsers, returning false from an onX handler cancels the event
+                        if (handler.call(this, event) === false) {
+                            event.preventDefault();
+                        }
+                    };
                     handlers.set(this, { handler: handler, listener: listener });
                     this.addEventListener(type, listener);
                 }

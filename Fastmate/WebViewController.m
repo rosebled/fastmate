@@ -29,6 +29,7 @@
 - (instancetype)initWithCoder:(NSCoder *)coder {
     if (self = [super initWithCoder:coder]) {
         _mailboxes = @{};
+        _mailboxesExcludedFromTotal = @[];
     }
     return self;
 }
@@ -207,11 +208,11 @@
 
 - (void)updateUnreadCounts {
     [self.webView evaluateJavaScript:@"Fastmate.getMailboxUnreadCounts()" completionHandler:^(id response, NSError *error) {
-        if ([response isKindOfClass:NSDictionary.class]) {
-            self.mailboxes = response;
-        } else {
-            self.mailboxes = @{};
-        }
+        NSDictionary *counts = [response isKindOfClass:NSDictionary.class] ? response[@"counts"] : nil;
+        NSArray *excluded = [response isKindOfClass:NSDictionary.class] ? response[@"excludedFromTotal"] : nil;
+        // Set the exclusions first: observers of mailboxes read them
+        self.mailboxesExcludedFromTotal = [excluded isKindOfClass:NSArray.class] ? excluded : @[];
+        self.mailboxes = [counts isKindOfClass:NSDictionary.class] ? counts : @{};
     }];
 }
 
