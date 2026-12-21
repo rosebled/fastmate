@@ -35,7 +35,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         UserDefaults.standard.registerFastmateDefaults()
         notificationCenter.registerForNotifications()
-        notificationCenter.clickHandler = { self.mainWebViewController?.handleNotificationClick(withIdentifier: $0) }
+        notificationCenter.clickHandler = {
+            // Also brings back a window minimized to the Dock
+            self.mainWebViewController?.view.window?.makeKeyAndOrderFront(nil)
+            self.mainWebViewController?.handleNotificationClick(withIdentifier: $0)
+        }
 
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification, object: nil)
             .sink { _ in self.mainWebViewController?.reload() }

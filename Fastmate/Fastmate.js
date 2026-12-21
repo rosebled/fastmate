@@ -65,7 +65,7 @@ var Fastmate = {
         var notification = Fastmate.notifications[id];
         delete Fastmate.notifications[id];
         if (notification) {
-            notification.dispatchEvent(new Event("click"));
+            notification.dispatchEvent(new Event("click", { cancelable: true }));
         }
     },
     
@@ -112,61 +112,99 @@ var Fastmate = {
 
  WKWebView doesn't show Web Notifications, so we replace the Notification constructor:
  each notification is sent to the app, which posts it to Notification Center. The page
- still gets a real Notification object, so its onclick/addEventListener handlers run
- when the user clicks the notification in Notification Center, and close() removes it.
+ gets a Notification-like object whose onclick/addEventListener handlers run when the
+ user clicks the notification in Notification Center, and whose close() removes it.
 
  Permission always reads as granted: whether notifications show is up to macOS's
  notification settings for Fastmate.
 */
 (function() {
-    var NativeNotification = window.Notification;
     // IDs must stay unique across page reloads, because delivered notifications outlive the page
     var idPrefix = Date.now().toString(36) + "-";
     var nextID = 0;
 
-    function FastmateNotification(title, options) {
-        var id = idPrefix + (++nextID);
-        var notification;
-        try {
-            notification = new NativeNotification(title, options);
-        } catch (e) {
-            notification = new EventTarget();
+    // A stand-in for the page's Notification objects. It isn't a real WebKit Notification: WKWebView has no
+    // notification permission, so a real one would fire an "error" event at the page right after creation.
+    class FastmateNotification extends EventTarget {
+        constructor(title, options) {
+            super();
+            if (arguments.length === 0) {
+                throw new TypeError("Failed to construct 'Notification': 1 argument required, but only 0 present.");
+            }
+            options = options || {};
+            var id = idPrefix + (++nextID);
+            Object.defineProperty(this, "_fastmateID", { value: id });
+            this.title = String(title);
+            this.body = options.body != null ? String(options.body) : "";
+            this.icon = options.icon != null ? String(options.icon) : "";
+            this.tag = options.tag != null ? String(options.tag) : "";
+            this.data = options.data !== undefined ? options.data : null;
+            this.dir = options.dir || "auto";
+            this.lang = options.lang || "";
+            this.silent = options.silent != null ? Boolean(options.silent) : null;
+            this.requireInteraction = Boolean(options.requireInteraction);
+
+            Fastmate.notifications[id] = this;
+            // Fastmail rarely closes its notifications; keep only the most recent ones clickable
+            var ids = Object.keys(Fastmate.notifications);
+            for (var i = 0; i < ids.length - 50; ++i) {
+                delete Fastmate.notifications[ids[i]];
+            }
+
+            window.webkit.messageHandlers.Notification.postMessage(JSON.stringify({
+                "title": this.title,
+                "options": { "body": this.body },
+                "notificationID": id
+            }));
+
+            var notification = this;
+            setTimeout(function() { notification.dispatchEvent(new Event("show")); }, 0);
         }
 
-        var nativeClose = notification.close;
-        notification.close = function() {
+        close() {
+            var id = this._fastmateID;
+            if (!(id in Fastmate.notifications)) {
+                return;
+            }
             delete Fastmate.notifications[id];
             window.webkit.messageHandlers.NotificationClose.postMessage(id);
-            if (nativeClose) {
-                nativeClose.call(notification);
+            this.dispatchEvent(new Event("close"));
+        }
+
+        static get permission() { return "granted"; }
+        static get maxActions() { return 0; }
+        static requestPermission(callback) {
+            if (typeof callback === "function") {
+                callback("granted");
             }
-        };
-
-        Fastmate.notifications[id] = notification;
-        // Fastmail rarely closes its notifications; keep only the most recent ones clickable
-        var ids = Object.keys(Fastmate.notifications);
-        for (var i = 0; i < ids.length - 50; ++i) {
-            delete Fastmate.notifications[ids[i]];
+            return Promise.resolve("granted");
         }
-        window.webkit.messageHandlers.Notification.postMessage(JSON.stringify({
-            "title": String(title),
-            "options": { "body": options && options.body ? String(options.body) : null },
-            "notificationID": id
-        }));
-        return notification;
     }
 
-    if (NativeNotification) {
-        FastmateNotification.prototype = NativeNotification.prototype;
-    }
-    Object.defineProperty(FastmateNotification, "permission", { get: function() { return "granted"; } });
-    Object.defineProperty(FastmateNotification, "maxActions", { get: function() { return 0; } });
-    FastmateNotification.requestPermission = function(callback) {
-        if (typeof callback === "function") {
-            callback("granted");
-        }
-        return Promise.resolve("granted");
-    };
+    // onclick, onshow, onclose and onerror behave like event handler properties: they run on dispatchEvent
+    ["click", "show", "close", "error"].forEach(function(type) {
+        var handlers = new WeakMap();
+        Object.defineProperty(FastmateNotification.prototype, "on" + type, {
+            get: function() {
+                var entry = handlers.get(this);
+                return entry ? entry.handler : null;
+            },
+            set: function(handler) {
+                var previous = handlers.get(this);
+                if (previous) {
+                    this.removeEventListener(type, previous.listener);
+                    handlers.delete(this);
+                }
+                if (typeof handler === "function") {
+                    var listener = function(event) { return handler.call(this, event); };
+                    handlers.set(this, { handler: handler, listener: listener });
+                    this.addEventListener(type, listener);
+                }
+            },
+            configurable: true,
+            enumerable: true
+        });
+    });
 
     window.Notification = FastmateNotification;
 })();
