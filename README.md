@@ -27,7 +27,7 @@ To build it, open `Fastmate.xcodeproj` in Xcode and build the `Fastmate` scheme,
 xcodebuild -project Fastmate.xcodeproj -scheme Fastmate -configuration Release -derivedDataPath build
 ```
 
-The app ends up in `build/Build/Products/Release/Fastmate.app`. It's signed ad hoc (to run locally); set your own team in the target's Signing settings to distribute it.
+The app ends up in `build/Build/Products/Release/Fastmate.app`. It's signed ad hoc (to run locally). To distribute it, set your own team in the target's Signing settings and change Signing Certificate from "Sign to Run Locally" to "Development".
 
 Older pre-built binaries (v1.9.1 and earlier, for macOS 10.15+) are on the [upstream release page](https://github.com/joelekstrom/fastmate/releases).
 
@@ -62,7 +62,7 @@ You can use the `javascript` call to e.g. create your own `click` events (or any
 ## Troubleshooting
 
 ### Fastmate crashes on launch
-This happens for some people on Mojave. It might be because of "app translocation". Moving the app into /Applications/ should solve the problem.
+This can be caused by "app translocation", when the app is run from Downloads or a disk image. Moving the app into /Applications/ should solve the problem.
 
 ## Privacy
 Your Fastmail login and e-mail are handled entirely by `WKWebView`, meaning that it is pretty much the same as running Fastmail in Safari. Fastmate does have access to the DOM and could potentially read your mail (it doesn't, but the privacy inclined might want to verify the source).
@@ -73,7 +73,7 @@ Here's what Fastmate does read:
 - Web Notifications - Fastmate has a hook that simply forwards any web notifications to the OSX notification center. It does not read the contents of your notifications.
 - The background color of the Fastmail toolbar, to be able to match your chosen Fastmail-theme.
 
-Fastmate by default sends one network request outside of what Fastmail sends internally - it pings https://github.com/joelekstrom/fastmate/releases/latest
+Fastmate by default sends one network request outside of what Fastmail sends internally - it pings https://github.com/rosebled/fastmate/releases/latest
 once a week to inform you if a new version is available. You can opt out of this in the settings.
 
 ## Disclaimer
