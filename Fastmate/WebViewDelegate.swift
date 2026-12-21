@@ -63,8 +63,9 @@ extension WebViewDelegate: WKUIDelegate {
     }
 }
 
-// Private WKUIDelegate methods Safari implements for printing. WebKit calls them by selector;
-// if a future WebKit stops calling them, printing still works without page headers and footers.
+// Private WKUIDelegate methods Safari implements for printing. WebKit calls them by selector.
+// If a future WebKit stops calling them, File > Print still works (without page headers and
+// footers), but the page's own print buttons (window.print()) would do nothing.
 extension WebViewDelegate {
     /// Called when the page calls window.print(), in any frame
     @objc(_webView:printFrame:)
@@ -108,6 +109,8 @@ extension WebViewDelegate: WKNavigationDelegate {
         let isEmailLink = isFastmailLink && url.path.hasPrefix("/mail/")
         if isEmailLink {
             requestHandler?(navigationAction.request)
+        } else if ["about", "data", "blob"].contains(url.scheme?.lowercased() ?? "") {
+            // Page-generated content (e.g. window.open() for a print popup): nothing to open externally
         } else {
             NSWorkspace.shared.open(url)
         }

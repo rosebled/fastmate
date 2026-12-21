@@ -37,14 +37,21 @@
     }
 
     NSURL *attachment = controller.currentlyViewedAttachment;
-    if (attachment && [attachment.absoluteString containsString:@".pdf"]) {
-        // If user is viewing a PDF attachment, we can print that directly
-        PDFDocument *document = [[PDFDocument alloc] initWithURL:attachment];
-        if (document) {
-            NSPrintOperation *operation = [document printOperationForPrintInfo:self.printInfo scalingMode:kPDFPrintPageScaleToFit autoRotate:YES];
-            [self runPrintOperation:operation forWebView:webView];
-            return;
-        }
+    if (attachment && [attachment.absoluteString rangeOfString:@".pdf" options:NSCaseInsensitiveSearch].location != NSNotFound) {
+        // If user is viewing a PDF attachment, print the PDF itself. Fetch it off the main thread,
+        // and fall back to printing the page if it can't be loaded or printed.
+        [[NSURLSession.sharedSession dataTaskWithURL:attachment completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                PDFDocument *document = data ? [[PDFDocument alloc] initWithData:data] : nil;
+                NSPrintOperation *operation = [document printOperationForPrintInfo:self.printInfo scalingMode:kPDFPrintPageScaleToFit autoRotate:YES];
+                if (operation) {
+                    [self runPrintOperation:operation forWebView:webView];
+                } else {
+                    [self printWebView:webView frame:nil];
+                }
+            });
+        }] resume];
+        return;
     }
 
     [self printWebView:webView frame:nil];
@@ -61,6 +68,9 @@
     if (operation == nil) {
         operation = [webView printOperationWithPrintInfo:self.printInfo];
     }
+    if (operation == nil) {
+        return;
+    }
     // WKWebView prints blank pages unless the printing view has a size
     operation.view.frame = webView.bounds;
     [self runPrintOperation:operation forWebView:webView];
@@ -71,7 +81,11 @@
     operation.jobTitle = [self emailTitleFromPageTitle:webView.title] ?: webView.title;
     operation.showsPrintPanel = YES;
     operation.showsProgressPanel = YES;
-    NSWindow *window = webView.window ?: NSApp.mainWindow ?: NSApp.windows.firstObject;
+    NSWindow *window = webView.window ?: NSApp.mainWindow;
+    if (window == nil || window.attachedSheet != nil || NSPrintOperation.currentOperation != nil) {
+        // No window to attach the print sheet to, or a sheet or print job is already showing
+        return;
+    }
     // Must run modally for a window: WKWebView renders print pages asynchronously
     [operation runOperationModalForWindow:window delegate:nil didRunSelector:nil contextInfo:nil];
 }
@@ -135,7 +149,10 @@
     if (operation == nil) {
         return;
     }
-    NSString *currentPageString = [NSString stringWithFormat:@"Page %@ of %@", @(operation.currentPage), @(operation.pageRange.length)];
+    // Number pages within the range being printed, e.g. "Page 1 of 3" when printing pages 2-4
+    NSRange pageRange = operation.pageRange;
+    NSInteger pageNumber = operation.currentPage - (NSInteger)pageRange.location + 1;
+    NSString *currentPageString = [NSString stringWithFormat:@"Page %@ of %@", @(pageNumber), @(pageRange.length)];
     CGSize pageSize = [currentPageString sizeWithAttributes:fontAttributes];
     CGRect pageRect = CGRectMake(CGRectGetMaxX(rect) - pageSize.width, rect.origin.y + verticalOffset, pageSize.width, pageSize.height);
 
