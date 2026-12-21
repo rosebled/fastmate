@@ -1,6 +1,5 @@
 #import "WebViewController.h"
 #import "UserDefaultsKeys.h"
-#import "PrintManager.h"
 #import "FileDownloadManager.h"
 @import WebKit;
 
@@ -43,6 +42,7 @@
     configuration.applicationNameForUserAgent = @"Fastmate";
     configuration.userContentController = self.userContentController;
     [configuration.preferences setValue:@YES forKey:@"developerExtrasEnabled"];
+    [self disablePreferenceFeature:@"PreferPageRenderingUpdatesNear60FPSEnabled" inPreferences:configuration.preferences];
 
     WKWebView *webView = [[WKWebView alloc] initWithFrame:self.view.bounds configuration:configuration];
     webView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -58,6 +58,25 @@
 
     [webView addObserver:self forKeyPath:@"URL" options:NSKeyValueObservingOptionNew context:nil];
     self.fileDownloadManager = [[FileDownloadManager alloc] init];
+}
+
+// Turns off a WebKit feature flag through the private feature list (as in Safari's Develop
+// -> Feature Flags). Does nothing if this WebKit doesn't have the flag.
+- (void)disablePreferenceFeature:(NSString *)key inPreferences:(WKPreferences *)preferences
+{
+    SEL featuresSelector = NSSelectorFromString(@"_features");
+    SEL setEnabledSelector = NSSelectorFromString(@"_setEnabled:forFeature:");
+    if (![WKPreferences respondsToSelector:featuresSelector] || ![preferences respondsToSelector:setEnabledSelector]) {
+        return;
+    }
+    NSArray *(*getFeatures)(id, SEL) = (void *)[WKPreferences methodForSelector:featuresSelector];
+    void (*setEnabled)(id, SEL, BOOL, id) = (void *)[preferences methodForSelector:setEnabledSelector];
+    for (id feature in getFeatures(WKPreferences.class, featuresSelector)) {
+        if ([feature respondsToSelector:NSSelectorFromString(@"key")] && [[feature valueForKey:@"key"] isEqual:key]) {
+            setEnabled(preferences, setEnabledSelector, NO, feature);
+            return;
+        }
+    }
 }
 
 - (void)dealloc
@@ -107,6 +126,11 @@
         }
     } else if ([navigationAction.request.URL.host hasSuffix:@".fastmail.com"]) {
         decisionHandler(WKNavigationActionPolicyAllow);
+    } else if ([@[@"about", @"data", @"blob"] containsObject:navigationAction.request.URL.scheme.lowercaseString]) {
+        // Page-generated content (e.g. an about:blank iframe used for printing) has nothing to open externally:
+        // let it load in a subframe, and ignore it in the main frame so Fastmail stays loaded
+        BOOL isSubframe = navigationAction.targetFrame != nil && !navigationAction.targetFrame.isMainFrame;
+        decisionHandler(isSubframe ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
     } else {
         // Link isn't within fastmail.com, open externally
         NSWorkspaceOpenConfiguration *configuration = NSWorkspaceOpenConfiguration.configuration;
@@ -202,7 +226,6 @@
     [self.userContentController addScriptMessageHandler:self name:@"Notification"];
     [self.userContentController addScriptMessageHandler:self name:@"LinkHover"];
     [self.userContentController addScriptMessageHandler:self name:@"DocumentDidChange"];
-    [self.userContentController addScriptMessageHandler:self name:@"Print"];
 
     NSString *fastmateSource = [NSString stringWithContentsOfURL:[NSBundle.mainBundle URLForResource:@"Fastmate" withExtension:@"js"] encoding:NSUTF8StringEncoding error:nil];
     WKUserScript *fastmateScript = [[WKUserScript alloc] initWithSource:fastmateSource injectionTime:WKUserScriptInjectionTimeAtDocumentEnd forMainFrameOnly:YES];
@@ -238,8 +261,6 @@
         dispatch_once(&onceToken, ^{
             self.zoomLevel = [NSUserDefaults.standardUserDefaults doubleForKey:NSStringFromSelector(@selector(zoomLevel))];
         });
-    } else if ([message.name isEqualToString:@"Print"]) {
-        [PrintManager.sharedInstance printControllerContent:self];
     }
 }
 

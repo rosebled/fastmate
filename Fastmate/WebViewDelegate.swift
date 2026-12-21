@@ -63,6 +63,36 @@ extension WebViewDelegate: WKUIDelegate {
     }
 }
 
+// Private WKUIDelegate methods Safari implements for printing. WebKit calls them by selector;
+// if a future WebKit stops calling them, printing still works without page headers and footers.
+extension WebViewDelegate {
+    /// Called when the page calls window.print(), in any frame
+    @objc(_webView:printFrame:)
+    func webView(_ webView: WKWebView, printFrame frame: AnyObject?) {
+        PrintManager.sharedInstance().print(webView, frame: frame)
+    }
+
+    @objc(_webViewHeaderHeight:)
+    func webViewHeaderHeight(_ webView: WKWebView) -> CGFloat {
+        PrintManager.sharedInstance().headerHeight()
+    }
+
+    @objc(_webViewFooterHeight:)
+    func webViewFooterHeight(_ webView: WKWebView) -> CGFloat {
+        PrintManager.sharedInstance().footerHeight()
+    }
+
+    @objc(_webView:drawHeaderInRect:forPageWithTitle:URL:)
+    func webView(_ webView: WKWebView, drawHeaderIn rect: CGRect, forPageWithTitle title: String?, url: URL?) {
+        PrintManager.sharedInstance().drawHeader(in: rect, title: title)
+    }
+
+    @objc(_webView:drawFooterInRect:forPageWithTitle:URL:)
+    func webView(_ webView: WKWebView, drawFooterIn rect: CGRect, forPageWithTitle title: String?, url: URL?) {
+        PrintManager.sharedInstance().drawFooter(in: rect, url: url)
+    }
+}
+
 extension WebViewDelegate: WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard webView == temporaryWebView else {

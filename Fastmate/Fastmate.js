@@ -88,9 +88,6 @@ var Fastmate = {
     },
 };
 
-// Catch the print function so we can forward it to PrintManager
-print = function() { window.webkit.messageHandlers.Print.postMessage(); };
-
 /**
  Web Notification observering
 
