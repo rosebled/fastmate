@@ -82,6 +82,14 @@
 	<string>Fastmate.FastmateApplication</string>
 	<key>OSAScriptingDefinition</key>
 	<string>Fastmate.sdef</string>
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://raw.githubusercontent.com/rosebled/fastmate/master/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>qJleEFtEGRJD5kW5qvO/m/aPsm9akh9EjepWn2aVlPc=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>604800</integer>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict/>

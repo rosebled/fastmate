@@ -2,6 +2,7 @@ import Foundation
 import AppKit
 import Carbon.HIToolbox
 import Combine
+import Sparkle
 
 class FastmateApplication: NSApplication {
     override func sendEvent(_ event: NSEvent) {
@@ -15,7 +16,7 @@ class FastmateApplication: NSApplication {
 }
 
 class AppDelegate: NSObject, NSApplicationDelegate {
-    private var isAutomaticUpdateCheck = false
+    private let updaterController = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
     private var subscriptions = Set<AnyCancellable>()
     private var notificationCenter = FastmateNotificationCenter()
     private var router = URLRouter()
@@ -71,10 +72,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.global().async {
             self.createUserScriptsFolderIfNeeded()
         }
-    }
 
-    func applicationDidBecomeActive(_ notification: Notification) {
-        performAutomaticUpdateCheckIfNeeded()
+        startUpdater()
     }
 
     @Published private var statusItem: NSStatusItem?
@@ -171,74 +170,30 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 // MARK: Update checks
-extension AppDelegate: VersionCheckerDelegate {
-    func performAutomaticUpdateCheckIfNeeded() {
-        guard UserDefaults.standard.automaticUpdateChecks else {
-            return
-        }
-
-        let lastUpdateCheckDate = VersionChecker.sharedInstance().lastUpdateCheckDate()
-        let components = NSCalendar.current.dateComponents([.day], from: lastUpdateCheckDate, to: Date())
-        if components.day ?? 0 >= 7 {
-            isAutomaticUpdateCheck = true
-            checkForUpdates()
-        }
-    }
-
-    func checkForUpdates() {
-        VersionChecker.sharedInstance().delegate = self
-        VersionChecker.sharedInstance().checkForUpdates()
-    }
-
-    func versionCheckerDidFindNewVersion(_ latestVersion: String, with latestVersionURL: URL) {
-        guard let window = mainWebViewController?.view.window else {
-            return
-        }
-
-        let alert = NSAlert()
-        alert.addButton(withTitle: "Take me there!")
-        alert.addButton(withTitle: "Cancel")
-        alert.messageText = "New version available: \(latestVersion)"
-        if let currentVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-            alert.informativeText = "You're currently at v\(currentVersion)"
-        }
-        alert.alertStyle = .informational
-        alert.showsSuppressionButton = self.isAutomaticUpdateCheck
-        alert.suppressionButton?.title = "Check for new versions automatically"
-        alert.suppressionButton?.state = .on
-
-        alert.beginSheetModal(for: window) { response in
-            if response == .alertFirstButtonReturn {
-                NSWorkspace.shared.open(latestVersionURL)
-            }
-
-            if alert.suppressionButton?.state == .off {
-                UserDefaults.standard.automaticUpdateChecks = false
-            }
-        }
-    }
-
-    func versionCheckerDidNotFindNewVersion() {
-        guard !isAutomaticUpdateCheck, let window = mainWebViewController?.view.window else {
-            return
-        }
-
-        let alert = NSAlert()
-        alert.addButton(withTitle: "Nice!")
-        alert.messageText = "Up to date!"
-        if let currentVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-            alert.informativeText = "You're on the latest version. (v\(currentVersion))"
-        }
-        alert.alertStyle = .informational
-        alert.beginSheetModal(for: window, completionHandler: nil)
+extension AppDelegate {
+    /// Starts Sparkle, keeping its automatic checks in step with the "Check for updates
+    /// automatically" setting (Sparkle checks once a week, set by SUScheduledCheckInterval)
+    func startUpdater() {
+        let updater = updaterController.updater
+        UserDefaults.standard.publisher(for: \.automaticUpdateChecks)
+            .removeDuplicates()
+            .sink { updater.automaticallyChecksForUpdates = $0 }
+            .store(in: &subscriptions)
+        updaterController.startUpdater()
     }
 }
 
 // MARK: Actions
 extension AppDelegate {
     @IBAction func checkForUpdates(_ sender: Any?) {
-        isAutomaticUpdateCheck = false
-        checkForUpdates()
+        updaterController.checkForUpdates(sender)
+    }
+
+    @objc func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(checkForUpdates(_:)) {
+            return updaterController.updater.canCheckForUpdates
+        }
+        return true
     }
 
     @IBAction func newDocument(_ sender: Any?) {

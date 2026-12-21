@@ -24,12 +24,29 @@ Fastmate requires macOS 12 (Monterey) or newer.
 To build it, open `Fastmate.xcodeproj` in Xcode and build the `Fastmate` scheme, or run:
 
 ```shell-script
-xcodebuild -project Fastmate.xcodeproj -scheme Fastmate -configuration Release -derivedDataPath build
+xcodebuild -packageAuthorizationProvider netrc -project Fastmate.xcodeproj -scheme Fastmate -configuration Release -derivedDataPath build
 ```
+
+(`-packageAuthorizationProvider netrc` makes Swift Package Manager download [Sparkle](https://sparkle-project.org) anonymously instead of waiting on a keychain prompt for GitHub credentials.)
 
 The app ends up in `build/Build/Products/Release/Fastmate.app`. It's signed ad hoc (to run locally). To distribute it, set your own team in the target's Signing settings and change Signing Certificate from "Sign to Run Locally" to "Development".
 
-Older pre-built binaries (v1.9.1 and earlier, for macOS 10.15+) are on the [upstream release page](https://github.com/joelekstrom/fastmate/releases).
+Pre-built releases are on the [release page](https://github.com/rosebled/fastmate/releases). Older ones (v1.9.1 and earlier, for macOS 10.15+) are on the [upstream release page](https://github.com/joelekstrom/fastmate/releases).
+
+### First launch
+Releases are signed ad hoc, without an Apple Developer ID, so macOS blocks the first launch of a downloaded copy. Move Fastmate to Applications and open it, then open System Settings → Privacy & Security, click **Open Anyway** next to the message about Fastmate, and confirm. (On macOS 14 and earlier, Control-click the app and choose Open instead.) This is needed once: updates installed by Fastmate don't ask again.
+
+## Updates
+Fastmate updates itself with [Sparkle](https://sparkle-project.org). It checks once a week (turn this off in Settings → General), or choose Fastmate → Check for Updates…. Updates are verified with an EdDSA signature before they're installed.
+
+### Publishing a release
+On the Mac that holds the signing key (it's in the login keychain under the account `fastmate`; import a backup with Sparkle's `generate_keys --account fastmate -f <file>`), with master checked out, clean and pushed, write the release notes in a Markdown file and run:
+
+```shell-script
+scripts/release.sh 1.11.0 notes.md
+```
+
+It bumps the version and build number, builds and zips the app, signs the zip, adds it to `appcast.xml` (the feed every installed copy reads, so it must stay at that path on master), publishes a GitHub release with the zip, and pushes. The first time, macOS asks for your login password so Sparkle's `sign_update` can use the key: choose Always Allow. Never commit the private key.
 
 ## Enabling push notifications
 For Fastmate to receive push notifications for new e-mail, it has to be enabled within the _Fastmail_ settings from within Fastmate. It's disabled by default. Click the Fastmail logo in the top left of the window -> Settings -> Notifications -> check "Show a notification" for new messages.
