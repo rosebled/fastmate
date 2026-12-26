@@ -292,7 +292,7 @@ extension AppDelegate {
         guard let webViewController = mainWebViewController else {
             return
         }
-        PrintManager.sharedInstance().printControllerContent(webViewController)
+        PrintManager.shared.printContent(of: webViewController)
     }
 
     @objc func handleKey(_ event: NSEvent) -> Bool {

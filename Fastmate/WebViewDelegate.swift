@@ -70,27 +70,27 @@ extension WebViewDelegate {
     /// Called when the page calls window.print(), in any frame
     @objc(_webView:printFrame:)
     func webView(_ webView: WKWebView, printFrame frame: AnyObject?) {
-        PrintManager.sharedInstance().print(webView, frame: frame)
+        PrintManager.shared.print(webView, frame: frame)
     }
 
     @objc(_webViewHeaderHeight:)
     func webViewHeaderHeight(_ webView: WKWebView) -> CGFloat {
-        PrintManager.sharedInstance().headerHeight()
+        PrintManager.shared.headerHeight
     }
 
     @objc(_webViewFooterHeight:)
     func webViewFooterHeight(_ webView: WKWebView) -> CGFloat {
-        PrintManager.sharedInstance().footerHeight()
+        PrintManager.shared.footerHeight
     }
 
     @objc(_webView:drawHeaderInRect:forPageWithTitle:URL:)
     func webView(_ webView: WKWebView, drawHeaderIn rect: CGRect, forPageWithTitle title: String?, url: URL?) {
-        PrintManager.sharedInstance().drawHeader(in: rect, title: title)
+        PrintManager.shared.drawHeader(in: rect, title: title)
     }
 
     @objc(_webView:drawFooterInRect:forPageWithTitle:URL:)
     func webView(_ webView: WKWebView, drawFooterIn rect: CGRect, forPageWithTitle title: String?, url: URL?) {
-        PrintManager.sharedInstance().drawFooter(in: rect, url: url)
+        PrintManager.shared.drawFooter(in: rect, url: url)
     }
 }
 
