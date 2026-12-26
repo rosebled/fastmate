@@ -158,10 +158,17 @@ private extension WKWebView {
         let script = """
             const object = [...document.querySelectorAll('object[data^="blob:"]')]
                 .find(element => {
+                    if (!element.type.toLowerCase().startsWith("application/pdf")) return false;
+                    // On screen: has a size and overlaps the viewport
                     const rect = element.getBoundingClientRect();
-                    const style = getComputedStyle(element);
-                    return element.type.toLowerCase().startsWith("application/pdf") && rect.width > 0 && rect.height > 0
-                        && style.visibility !== "hidden" && style.opacity !== "0";
+                    if (rect.width <= 0 || rect.height <= 0 || rect.right <= 0 || rect.bottom <= 0
+                        || rect.left >= innerWidth || rect.top >= innerHeight) return false;
+                    // Not hidden or transparent, itself or through an ancestor
+                    for (let node = element; node instanceof Element; node = node.parentElement) {
+                        const style = getComputedStyle(node);
+                        if (style.visibility === "hidden" || style.opacity === "0") return false;
+                    }
+                    return true;
                 });
             if (!object) return null;
             const blob = await (await fetch(object.data)).blob();
@@ -172,7 +179,8 @@ private extension WKWebView {
                 reader.readAsDataURL(blob);
             });
             """
-        guard let base64 = try? await callAsyncJavaScript(script, contentWorld: .defaultClient) as? String else { return nil }
+        guard let base64 = try? await callAsyncJavaScript(script, contentWorld: .defaultClient) as? String,
+              !Task.isCancelled else { return nil }
         return Data(base64Encoded: base64)
     }
 }
