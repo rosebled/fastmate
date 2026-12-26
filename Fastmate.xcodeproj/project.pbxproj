@@ -23,7 +23,7 @@
 		5D6E3B3B212824AF00ED16C9 /* Fastmate.js in Resources */ = {isa = PBXBuildFile; fileRef = 5D6E3B3A212824AF00ED16C9 /* Fastmate.js */; };
 		5DA21A162128617900C765BF /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 5DA21A142128617900C765BF /* Main.storyboard */; };
 		5DBB973827BC4EE7002A2EFE /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DBB973727BC4EE7002A2EFE /* Notifications.swift */; };
-		5DCFE8792258CEC5006B1A21 /* SettingsViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 5DCFE8782258CEC5006B1A21 /* SettingsViewController.m */; };
+		5DCFE8792258CEC5006B1A21 /* SettingsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DCFE8782258CEC5006B1A21 /* SettingsViewController.swift */; };
 		5DF817F52790B9B700D765E4 /* UnreadCount.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DF817F42790B9B700D765E4 /* UnreadCount.swift */; };
 		6B819F7A284D154A00D444FF /* Fastmate.sdef in Resources */ = {isa = PBXBuildFile; fileRef = 6B819F79284D154A00D444FF /* Fastmate.sdef */; };
 		6B819F7F284D167400D444FF /* JavaScriptCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B819F7E284D167400D444FF /* JavaScriptCommand.swift */; };
@@ -52,8 +52,7 @@
 		5D8DDE2B2443AD4800747135 /* UserDefaultsKeys.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UserDefaultsKeys.h; sourceTree = "<group>"; };
 		5DA21A152128617900C765BF /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		5DBB973727BC4EE7002A2EFE /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
-		5DCFE8772258CEC5006B1A21 /* SettingsViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SettingsViewController.h; sourceTree = "<group>"; };
-		5DCFE8782258CEC5006B1A21 /* SettingsViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SettingsViewController.m; sourceTree = "<group>"; };
+		5DCFE8782258CEC5006B1A21 /* SettingsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewController.swift; sourceTree = "<group>"; };
 		5DF817F42790B9B700D765E4 /* UnreadCount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnreadCount.swift; sourceTree = "<group>"; };
 		6B819F79284D154A00D444FF /* Fastmate.sdef */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xml; path = Fastmate.sdef; sourceTree = "<group>"; };
 		6B819F7E284D167400D444FF /* JavaScriptCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JavaScriptCommand.swift; sourceTree = "<group>"; };
@@ -113,8 +112,7 @@
 				5D6E3B362122FF9E00ED16C9 /* WebViewController.m */,
 				5D0F8E93240B910A00287BD1 /* PrintManager.h */,
 				5D0F8E94240B910A00287BD1 /* PrintManager.m */,
-				5DCFE8772258CEC5006B1A21 /* SettingsViewController.h */,
-				5DCFE8782258CEC5006B1A21 /* SettingsViewController.m */,
+				5DCFE8782258CEC5006B1A21 /* SettingsViewController.swift */,
 				5D8DDE2B2443AD4800747135 /* UserDefaultsKeys.h */,
 				5D6E3B3A212824AF00ED16C9 /* Fastmate.js */,
 				6B819F79284D154A00D444FF /* Fastmate.sdef */,
@@ -221,7 +219,7 @@
 				5D1DDBD6278C483400244F04 /* MainWindowController.swift in Sources */,
 				5D1DDBD4278B718000244F04 /* UserDefaults.swift in Sources */,
 				5D39BEE32122383900693D7E /* main.m in Sources */,
-				5DCFE8792258CEC5006B1A21 /* SettingsViewController.m in Sources */,
+				5DCFE8792258CEC5006B1A21 /* SettingsViewController.swift in Sources */,
 				5D6E3B372122FF9E00ED16C9 /* WebViewController.m in Sources */,
 				5D0F8E95240B910A00287BD1 /* PrintManager.m in Sources */,
 				1D1C3E422912EC5B00D3609F /* URLRouter.swift in Sources */,

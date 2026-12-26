@@ -424,7 +424,7 @@
         <!--Fastmate Settings-->
         <scene sceneID="cCg-dO-LFb">
             <objects>
-                <viewController title="Fastmate Settings" showSeguePresentationStyle="single" id="Tjh-E4-m7V" customClass="SettingsViewController" sceneMemberID="viewController">
+                <viewController title="Fastmate Settings" showSeguePresentationStyle="single" id="Tjh-E4-m7V" customClass="SettingsViewController" customModule="Fastmate" customModuleProvider="target" sceneMemberID="viewController">
                     <view key="view" id="F1O-1e-Ohl">
                         <rect key="frame" x="0.0" y="0.0" width="535" height="266"/>
                         <autoresizingMask key="autoresizingMask"/>
