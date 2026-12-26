@@ -156,7 +156,7 @@ import WebKit
 
     // MARK: Lifecycle
 
-    private func start(_ item: Item, behavior: DownloadBehaviorType, completionHandler: @escaping (URL?) -> Void) {
+    private func start(_ item: Item, behavior: DownloadBehaviorType, completionHandler: @escaping @MainActor @Sendable (URL?) -> Void) {
         guard let folder = item.folder, let name = item.name else {
             finish(item)
             completionHandler(nil)
@@ -271,7 +271,7 @@ import WebKit
 }
 
 extension DownloadManager: WKDownloadDelegate {
-    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping @MainActor @Sendable (URL?) -> Void) {
         guard let item = items[ObjectIdentifier(download)] else {
             completionHandler(nil)
             return
@@ -314,7 +314,7 @@ extension DownloadManager: WKDownloadDelegate {
         }
     }
 
-    func download(_ download: WKDownload, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, decisionHandler: @escaping (WKDownload.RedirectPolicy) -> Void) {
+    func download(_ download: WKDownload, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, decisionHandler: @escaping @MainActor @Sendable (WKDownload.RedirectPolicy) -> Void) {
         decisionHandler(.allow)
     }
 
