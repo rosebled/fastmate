@@ -1,4 +1,5 @@
 import Combine
+import Foundation
 
 private extension Dictionary where Key == String, Value == NSNumber {
     // Extracts total unread count from a dictionary with folder name -> count
