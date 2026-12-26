@@ -441,16 +441,43 @@
                                                 <stackView distribution="fill" orientation="vertical" alignment="leading" horizontalStackHuggingPriority="249.99998474121094" verticalStackHuggingPriority="249.99998474121094" detachesHiddenViews="YES" translatesAutoresizingMaskIntoConstraints="NO" id="1mu-qt-Cqa">
                                                     <rect key="frame" x="20" y="20" width="449" height="160"/>
                                                     <subviews>
-                                                        <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="wHh-Lm-p2V">
-                                                            <rect key="frame" x="-2" y="143" width="118" height="18"/>
-                                                            <buttonCell key="cell" type="check" title="Status bar icon" bezelStyle="regularSquare" imagePosition="left" inset="2" id="8gw-B7-OXa">
-                                                                <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
-                                                                <font key="font" metaFont="system"/>
-                                                            </buttonCell>
-                                                            <connections>
-                                                                <binding destination="aLa-hz-uMh" name="value" keyPath="values.shouldShowStatusBarIcon" id="3lx-qh-pyd"/>
-                                                            </connections>
-                                                        </button>
+                                                        <stackView distribution="fill" orientation="vertical" alignment="leading" spacing="6" horizontalStackHuggingPriority="249.99998474121094" verticalStackHuggingPriority="249.99998474121094" detachesHiddenViews="YES" translatesAutoresizingMaskIntoConstraints="NO" id="hDk-st-001">
+                                                            <rect key="frame" x="0.0" y="119" width="200" height="42"/>
+                                                            <subviews>
+                                                                <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="wHh-Lm-p2V">
+                                                                    <rect key="frame" x="-2" y="23" width="118" height="18"/>
+                                                                    <buttonCell key="cell" type="check" title="Status bar icon" bezelStyle="regularSquare" imagePosition="left" inset="2" id="8gw-B7-OXa">
+                                                                        <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+                                                                        <font key="font" metaFont="system"/>
+                                                                    </buttonCell>
+                                                                    <connections>
+                                                                        <binding destination="aLa-hz-uMh" name="value" keyPath="values.shouldShowStatusBarIcon" id="3lx-qh-pyd"/>
+                                                                    </connections>
+                                                                </button>
+                                                                <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="hDk-bt-002">
+                                                                    <rect key="frame" x="16" y="-1" width="120" height="18"/>
+                                                                    <buttonCell key="cell" type="check" title="Hide Dock icon" bezelStyle="regularSquare" imagePosition="left" inset="2" id="hDk-cl-003">
+                                                                        <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+                                                                        <font key="font" metaFont="system"/>
+                                                                    </buttonCell>
+                                                                    <connections>
+                                                                        <binding destination="aLa-hz-uMh" name="value" keyPath="values.shouldHideDockIcon" id="hDk-bd-004"/>
+                                                                        <binding destination="aLa-hz-uMh" name="enabled" keyPath="values.shouldShowStatusBarIcon" id="hDk-bd-005"/>
+                                                                    </connections>
+                                                                </button>
+                                                            </subviews>
+                                                            <constraints>
+                                                                <constraint firstItem="hDk-bt-002" firstAttribute="leading" secondItem="wHh-Lm-p2V" secondAttribute="leading" constant="18" id="hDk-cn-006"/>
+                                                            </constraints>
+                                                            <visibilityPriorities>
+                                                                <integer value="1000"/>
+                                                                <integer value="1000"/>
+                                                            </visibilityPriorities>
+                                                            <customSpacing>
+                                                                <real value="3.4028234663852886e+38"/>
+                                                                <real value="3.4028234663852886e+38"/>
+                                                            </customSpacing>
+                                                        </stackView>
                                                         <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="JZP-eC-7zx">
                                                             <rect key="frame" x="-2" y="119" width="149" height="18"/>
                                                             <buttonCell key="cell" type="check" title="Transparent title bar" bezelStyle="regularSquare" imagePosition="left" inset="2" id="bJx-Lb-CNa">

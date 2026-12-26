@@ -16,7 +16,7 @@ class FastmateApplication: NSApplication {
 }
 
 class AppDelegate: NSObject, NSApplicationDelegate {
-    private let updaterController = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
+    private lazy var updaterController = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: self)
     private var subscriptions = Set<AnyCancellable>()
     private var notificationCenter = FastmateNotificationCenter()
     private var router = URLRouter()
@@ -33,8 +33,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
+    func applicationWillFinishLaunching(_ notification: Notification) {
         UserDefaults.standard.registerFastmateDefaults()
+        // Set before launch finishes so a hidden Dock icon doesn't flash in the Dock
+        if dockIconHidden(UserDefaults.standard) {
+            NSApp.setActivationPolicy(.accessory)
+        }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
         notificationCenter.registerForNotifications()
         notificationCenter.clickHandler = {
             // Also brings back a window minimized to the Dock
@@ -48,6 +55,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         UserDefaults.standard.publisher(for: \.shouldShowStatusBarIcon)
             .assign(to: \.statusItemVisible, on: self)
+            .store(in: &subscriptions)
+
+        UserDefaults.standard.publisher(for: \.shouldShowStatusBarIcon)
+            .combineLatest(UserDefaults.standard.publisher(for: \.shouldHideDockIcon))
+            .map { $0 && $1 }
+            .removeDuplicates()
+            .sink { self.setDockIconHidden($0) }
             .store(in: &subscriptions)
 
         let unreadCountPublisher = $mainWebViewController
@@ -83,6 +97,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
                 statusItem.button?.target = self
                 statusItem.button?.action = #selector(statusItemSelected(sender:))
+                statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseDown])
                 self.statusItem = statusItem
             } else if let item = statusItem {
                 NSStatusBar.system.removeStatusItem(item)
@@ -91,9 +106,63 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Left click shows Fastmate. Right click (or Control-click) opens a menu, the only way
+    /// to reach Settings and Quit when the Dock icon is hidden.
     @objc func statusItemSelected(sender: Any) {
+        if let event = NSApp.currentEvent,
+           event.type == .rightMouseDown || event.modifierFlags.contains(.control) {
+            showStatusItemMenu()
+        } else {
+            showMainWindow(sender)
+        }
+    }
+
+    @objc func showMainWindow(_ sender: Any?) {
         NSApp.unhide(sender)
         NSApp.activate(ignoringOtherApps: true)
+        mainWebViewController?.view.window?.makeKeyAndOrderFront(sender)
+    }
+
+    private func showStatusItemMenu() {
+        guard let statusItem = statusItem else { return }
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Show Fastmate", action: #selector(showMainWindow(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Settings…", action: #selector(showSettings(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates(_:)), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit Fastmate", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        // Assigning the menu only for this click keeps left clicks going to statusItemSelected
+        statusItem.menu = menu
+        statusItem.button?.performClick(nil)
+        statusItem.menu = nil
+    }
+
+    /// Opens Settings through the app menu's Settings item, which shows it with a storyboard segue
+    @objc func showSettings(_ sender: Any?) {
+        // Closing the main window hides the app, which would keep Settings hidden too
+        NSApp.unhide(sender)
+        NSApp.activate(ignoringOtherApps: true)
+        guard let appMenu = NSApp.mainMenu?.items.first?.submenu,
+              let index = appMenu.items.firstIndex(where: { $0.keyEquivalent == "," }) else { return }
+        appMenu.performActionForItem(at: index)
+    }
+
+    private func dockIconHidden(_ defaults: UserDefaults) -> Bool {
+        defaults.shouldShowStatusBarIcon && defaults.shouldHideDockIcon
+    }
+
+    private func setDockIconHidden(_ hidden: Bool) {
+        let policy: NSApplication.ActivationPolicy = hidden ? .accessory : .regular
+        guard NSApp.activationPolicy() != policy else { return }
+        let wasActive = NSApp.isActive
+        NSApp.setActivationPolicy(policy)
+        // Changing the policy deactivates the app, which would send the Settings window
+        // behind other apps' windows; bring it back
+        if wasActive {
+            DispatchQueue.main.async {
+                NSApp.activate(ignoringOtherApps: true)
+            }
+        }
     }
 
     func createUserScriptsFolderIfNeeded() {
@@ -127,6 +196,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         if let route = router.route(for: urls.first) {
             mainWebViewController?.webView?.load(URLRequest(url: route))
+            // macOS doesn't bring an app without a Dock icon forward for a mailto: link
+            showMainWindow(nil)
         }
     }
 
@@ -180,6 +251,19 @@ extension AppDelegate {
             .sink { updater.automaticallyChecksForUpdates = $0 }
             .store(in: &subscriptions)
         updaterController.startUpdater()
+    }
+}
+
+// Without a Dock icon Sparkle treats Fastmate as a background app, whose scheduled
+// update alerts would open behind other apps; bring them forward instead
+extension AppDelegate: SPUStandardUserDriverDelegate {
+    var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
+        if handleShowingUpdate, !state.userInitiated, NSApp.activationPolicy() == .accessory {
+            NSApp.unhide(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
     }
 }
 

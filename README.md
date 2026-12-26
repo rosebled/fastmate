@@ -10,7 +10,7 @@ A native [Fastmail](https://www.fastmail.com/)-wrapper for Mac.
 - Handles e-mail (mailto:) links
   - Can be set as your default e-mail software
 - Dock badge for unread mail
-- Status bar notifier (has to be enabled in settings)
+- Status bar notifier (has to be enabled in settings), with an option to hide the Dock icon; right-click it for Settings and Quit
 - OSX shortcuts (<kbd>⌘N</kbd> for new draft, <kbd>⌘F</kbd> to search mail)
 - User scripts
 - Uses the system web stack

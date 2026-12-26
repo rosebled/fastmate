@@ -10,6 +10,7 @@ extension UserDefaults {
             #keyPath(downloadsPath): NSSearchPathForDirectoriesInDomains(.downloadsDirectory, .userDomainMask, true).first!,
             #keyPath(downloadBehavior): DownloadBehaviorType.keep.rawValue,
             #keyPath(shouldShowStatusBarIcon): false,
+            #keyPath(shouldHideDockIcon): false,
             #keyPath(shouldShowUnreadMailIndicator): true,
             #keyPath(shouldShowUnreadMailInDock): true,
             #keyPath(shouldShowUnreadMailCountInDock): true,
@@ -27,6 +28,8 @@ extension UserDefaults {
     // These variable names must exactly match the key string for KVO Combine publishers to work. #keyPath sort of verifies this
     @objc dynamic var downloadBehavior: DownloadBehaviorType { .init(rawValue: UInt(integer(forKey: #keyPath(downloadBehavior))))! }
     @objc dynamic var shouldShowStatusBarIcon: Bool { bool(forKey: #keyPath(shouldShowStatusBarIcon)) }
+    /// Only takes effect while the status bar icon is shown, so the app can always be reached
+    @objc dynamic var shouldHideDockIcon: Bool { bool(forKey: #keyPath(shouldHideDockIcon)) }
     @objc dynamic var shouldShowUnreadMailIndicator: Bool { bool(forKey: #keyPath(shouldShowUnreadMailIndicator)) }
     @objc dynamic var shouldShowUnreadMailInDock: Bool { bool(forKey: #keyPath(shouldShowUnreadMailInDock)) }
     @objc dynamic var shouldShowUnreadMailCountInDock: Bool { bool(forKey: #keyPath(shouldShowUnreadMailCountInDock)) }
