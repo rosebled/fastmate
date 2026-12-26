@@ -10,6 +10,8 @@ final class PrintManager {
 
     private let printInfo: NSPrintInfo
     private var pdfFetchTask: Task<Void, Never>?
+    /// Counts print requests, so a fetch that a newer request replaced drops its result
+    private var printRequest = 0
 
     private init() {
         printInfo = NSPrintInfo.shared
@@ -21,28 +23,46 @@ final class PrintManager {
 
     /// Prints what the user is looking at (File -> Print): a PDF attachment if one is open, else the page.
     func printContent(of controller: WebViewController) {
-        guard let webView = controller.webView else { return }
+        guard let webView = controller.webView, canShowPrintSheet(for: webView) else { return }
+        // If user is viewing a PDF attachment, print the PDF itself. Fetch it asynchronously, and fall
+        // back to printing the page if it can't be loaded or printed. A newer request replaces one still
+        // fetching, so a slow or stuck fetch can't block printing.
+        pdfFetchTask?.cancel()
+        printRequest += 1
+        let request = printRequest
 
-        guard let attachment = controller.currentlyViewedAttachment,
-              attachment.absoluteString.range(of: ".pdf", options: .caseInsensitive) != nil else {
-            print(webView, frame: nil)
+        if let attachment = controller.currentlyViewedAttachment,
+           attachment.absoluteString.range(of: ".pdf", options: .caseInsensitive) != nil {
+            // Fastmail opened the attachment's own fastmailusercontent.com URL
+            pdfFetchTask = Task { [weak controller] in
+                let data = try? await URLSession.shared.data(from: attachment).0
+                guard request == printRequest else { return }
+                pdfFetchTask = nil
+                // Drop the result if the user has moved on from this attachment meanwhile
+                guard let controller, controller.currentlyViewedAttachment == attachment else { return }
+                printPDF(data, orPageOf: webView)
+            }
             return
         }
 
-        // If user is viewing a PDF attachment, print the PDF itself. Fetch it off the main thread,
-        // and fall back to printing the page if it can't be loaded or printed.
-        guard pdfFetchTask == nil, canShowPrintSheet(for: webView) else { return }
-        pdfFetchTask = Task { [weak controller] in
-            let data = try? await URLSession.shared.data(from: attachment).0
+        // Current Fastmail shows attachments in an <object> with a blob: URL instead, so read the PDF from the page
+        let pageURL = webView.url
+        pdfFetchTask = Task { [weak webView] in
+            let data = await webView?.openPDFAttachmentData()
+            guard request == printRequest else { return }
             pdfFetchTask = nil
-            // Drop the result if the user has moved on from this attachment meanwhile
-            guard let controller, controller.currentlyViewedAttachment == attachment else { return }
-            let document = data.flatMap { PDFDocument(data: $0) }
-            if let operation = document?.printOperation(for: printInfo, scalingMode: .pageScaleToFit, autoRotate: true) {
-                run(operation, for: webView)
-            } else {
-                print(webView, frame: nil)
-            }
+            // Drop the result if the user has moved on from this page (and attachment) meanwhile
+            guard let webView, webView.url == pageURL else { return }
+            printPDF(data, orPageOf: webView)
+        }
+    }
+
+    private func printPDF(_ data: Data?, orPageOf webView: WKWebView) {
+        let document = data.flatMap { PDFDocument(data: $0) }
+        if let operation = document?.printOperation(for: printInfo, scalingMode: .pageScaleToFit, autoRotate: true) {
+            run(operation, for: webView)
+        } else {
+            print(webView, frame: nil)
         }
     }
 
@@ -128,5 +148,31 @@ final class PrintManager {
         let pageSize = currentPageString.size(withAttributes: fontAttributes)
         let pageRect = NSRect(x: rect.maxX - pageSize.width, y: rect.origin.y + verticalOffset, width: pageSize.width, height: pageSize.height)
         currentPageString.draw(with: pageRect, options: [], attributes: fontAttributes)
+    }
+}
+
+private extension WKWebView {
+    /// The PDF that Fastmail's attachment viewer is showing, read from the visible <object> that shows it
+    /// from a blob: URL; nil if no PDF attachment is open or it can't be read.
+    func openPDFAttachmentData() async -> Data? {
+        let script = """
+            const object = [...document.querySelectorAll('object[data^="blob:"]')]
+                .find(element => {
+                    const rect = element.getBoundingClientRect();
+                    const style = getComputedStyle(element);
+                    return element.type.toLowerCase().startsWith("application/pdf") && rect.width > 0 && rect.height > 0
+                        && style.visibility !== "hidden" && style.opacity !== "0";
+                });
+            if (!object) return null;
+            const blob = await (await fetch(object.data)).blob();
+            return await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result.slice(reader.result.indexOf(",") + 1));
+                reader.onerror = () => reject(reader.error);
+                reader.readAsDataURL(blob);
+            });
+            """
+        guard let base64 = try? await callAsyncJavaScript(script, contentWorld: .defaultClient) as? String else { return nil }
+        return Data(base64Encoded: base64)
     }
 }
