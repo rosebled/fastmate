@@ -6,6 +6,21 @@
         <description>Fastmate updates</description>
         <language>en</language>
         <item>
+            <title>Version 1.11.2</title>
+            <pubDate>Sun, 27 Dec 2026 05:21:55 GMT</pubDate>
+            <sparkle:version>4</sparkle:version>
+            <sparkle:shortVersionString>1.11.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+            <link>https://github.com/rosebled/fastmate/releases/tag/v1.11.2</link>
+            <description sparkle:format="markdown"><![CDATA[## What's changed
+
+- **Unread badge stays right on every screen:** the Dock badge and menu bar icon keep showing the count your setting asks for when you open another folder, Calendar, Contacts or Settings, and update there as mail comes in.
+- **"For selected folder" is now "For Inbox":** the default badge always shows your Inbox count, whichever folder is open.
+- **All folders:** Spam and Trash are left out by their role, so a regular folder named "Trash" or "Spam" still counts.
+- **Signing out** clears the badge.]]></description>
+            <enclosure url="https://github.com/rosebled/fastmate/releases/download/v1.11.2/Fastmate-1.11.2.zip" sparkle:edSignature="IueKrMfIn9N8zoJQK1y2lk3xsFoXZMOjZstKw+NQkqDykSiqanV1Gi8HHk0k7LgOvt9TI2dbW1RGY7rGxpUmBA==" length="1938656" type="application/octet-stream"/>
+        </item>
+        <item>
             <title>Version 1.11.1</title>
             <pubDate>Sat, 26 Dec 2026 04:05:59 GMT</pubDate>
             <sparkle:version>3</sparkle:version>
