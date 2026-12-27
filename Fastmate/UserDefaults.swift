@@ -18,7 +18,7 @@ extension UserDefaults {
             #keyPath(shouldOpenSafeDownloads): true,
             #keyPath(shouldUseFastmailBeta): false,
             #keyPath(shouldUseTransparentTitleBar): true,
-            #keyPath(watchedFolderType): WatchedFolderType.selected.rawValue,
+            #keyPath(watchedFolderType): WatchedFolderType.inbox.rawValue,
             #keyPath(watchedFolders): "",
             #keyPath(shouldDownloadInExternalBrowser): false,
             #keyPath(zoomLevel): 1.0
@@ -70,7 +70,7 @@ extension UserDefaults {
 }
 
 @objc enum WatchedFolderType: UInt {
-    case selected
+    case inbox // Stored as 0, which was "For selected folder" before
     case all
     case specific
 }

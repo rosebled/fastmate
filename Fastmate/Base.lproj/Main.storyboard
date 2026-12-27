@@ -700,7 +700,7 @@
                                                             </button>
                                                             <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="9rs-iI-JCy">
                                                                 <rect key="frame" x="37" y="47" width="141" height="18"/>
-                                                                <buttonCell key="cell" type="radio" title="For selected folder" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="bxF-pF-kcd">
+                                                                <buttonCell key="cell" type="radio" title="For Inbox" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="bxF-pF-kcd">
                                                                     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
                                                                     <font key="font" metaFont="system"/>
                                                                 </buttonCell>

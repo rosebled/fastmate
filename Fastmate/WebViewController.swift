@@ -5,7 +5,8 @@ import WebKit
 class WebViewController: NSViewController {
     @objc dynamic private(set) var webView: WKWebView?
     @objc dynamic var mailboxes: [String: NSNumber] = [:] // Name -> unreadCount
-    @objc dynamic var mailboxesExcludedFromTotal: [String] = [] // Spam and Trash: not in the all-folders count
+    @objc dynamic var allFoldersUnreadCount = 0 // Leaves out Spam and Trash
+    @objc dynamic var inboxUnreadCount = 0
 
     /// Receives the page's "Notification" (post) and "NotificationClose" (remove) messages
     var notificationHandler: ((WKScriptMessage) -> Void)?
@@ -149,14 +150,11 @@ class WebViewController: NSViewController {
         }
     }
 
-    private func updateUnreadCounts() {
-        webView?.evaluateJavaScript("Fastmate.getMailboxUnreadCounts()") { [weak self] response, _ in
-            guard let self else { return }
-            let response = response as? [String: Any]
-            // Set the exclusions first: observers of mailboxes read them
-            mailboxesExcludedFromTotal = response?["excludedFromTotal"] as? [String] ?? []
-            mailboxes = response?["counts"] as? [String: NSNumber] ?? [:]
-        }
+    private func handleUnreadCountsMessage(_ message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any] else { return }
+        mailboxes = body["counts"] as? [String: NSNumber] ?? [:]
+        allFoldersUnreadCount = (body["all"] as? NSNumber)?.intValue ?? 0
+        inboxUnreadCount = (body["inbox"] as? NSNumber)?.intValue ?? 0
     }
 
     private func setWindowBackgroundColor(_ color: NSColor) {
@@ -166,7 +164,7 @@ class WebViewController: NSViewController {
     }
 
     private func configureUserContentController() {
-        for name in ["Notification", "NotificationClose", "LinkHover", "DocumentDidChange"] {
+        for name in ["Notification", "NotificationClose", "LinkHover", "DocumentDidChange", "UnreadCounts"] {
             userContentController.add(self, name: name)
         }
 
@@ -329,9 +327,10 @@ extension WebViewController: WKScriptMessageHandler {
             notificationHandler?(message)
         case "LinkHover":
             handleLinkHoverMessage(message)
+        case "UnreadCounts":
+            handleUnreadCountsMessage(message)
         case "DocumentDidChange":
             queryToolbarColor()
-            updateUnreadCounts()
             if !Self.didRestoreZoomLevel {
                 Self.didRestoreZoomLevel = true
                 zoomLevel = CGFloat(UserDefaults.standard.zoomLevel)

@@ -9,31 +9,11 @@ private extension Dictionary where Key == String, Value == NSNumber {
     }
 }
 
-private extension String {
-    // Extracts unread count from a Fastmail web view title
-    var unreadCount: Int {
-        let regex = try! NSRegularExpression(pattern: "^(\\d+) •", options: .anchorsMatchLines)
-        let result = regex.firstMatch(in: self, options: [], range: NSRange(location: 0, length: self.count))
-        if let result = result, result.numberOfRanges > 1 {
-            let range = Range(result.range(at: 1), in: self)!
-            let countString = self[range]
-            return Int(String(countString)) ?? 0
-        }
-        return 0
-    }
-}
-
 extension WebViewController {
     var unreadCountPublisher: AnyPublisher<Int, Never> {
-        let titleCount = publisher(for: \.webView?.title)
-            .map(\.?.unreadCount)
-            .replaceNil(with: 0)
+        let inboxCount = publisher(for: \.inboxUnreadCount)
 
-        let allFoldersCount = publisher(for: \.mailboxes)
-            .map { [weak self] mailboxes in
-                let excluded = Set(self?.mailboxesExcludedFromTotal ?? [])
-                return mailboxes.filter { !excluded.contains($0.key) }.unreadCount
-            }
+        let allFoldersCount = publisher(for: \.allFoldersUnreadCount)
 
         let watchedFolders = UserDefaults.standard.publisher(for: \.watchedFolders)
             .map { $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }}
@@ -48,7 +28,7 @@ extension WebViewController {
         return UserDefaults.standard.publisher(for: \.watchedFolderType)
             .map { type -> AnyPublisher<Int, Never> in
                 switch type {
-                case .selected: return titleCount.eraseToAnyPublisher()
+                case .inbox: return inboxCount.eraseToAnyPublisher()
                 case .all: return allFoldersCount.eraseToAnyPublisher()
                 case .specific: return specificFoldersCount.eraseToAnyPublisher()
                 }

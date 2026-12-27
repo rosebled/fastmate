@@ -31,38 +31,110 @@ var Fastmate = {
         return color;
     },
 
-    // Returns { counts: folder name -> unread count, excludedFromTotal: [folder names] }
+    // Returns { counts: folder name -> unread count, all: all-folders count, inbox: Inbox unread count },
+    // or null when no folders can be found. Counts are what Fastmail's sidebar shows for each folder.
     getMailboxUnreadCounts: function() {
-        var mailboxes = document.getElementsByClassName("v-MailboxSource");
-        var hasRole = function(mailbox, roles) {
-            return roles.some(function(role) { return mailbox.classList.contains("v-MailboxSource--" + role); });
+        return Fastmate.getMailboxUnreadCountsFromStore() || Fastmate.getMailboxUnreadCountsFromSidebar();
+    },
+
+    // Drafts and Scheduled hold mail you haven't sent yet, so they never count.
+    // Spam and Trash are left out of the all-folders count, but can still be chosen as specific folders.
+    newUnreadCounts: function() {
+        // No prototype, so folders named "constructor" or "__proto__" are ordinary keys
+        var result = { counts: Object.create(null), all: 0, inbox: 0 };
+        result.add = function(name, role, count, isPrimaryInbox) {
+            if (role === "drafts" || role === "scheduled") {
+                return;
+            }
+            result.counts[name] = (result.counts[name] || 0) + count;
+            if (role !== "junk" && role !== "trash") {
+                result.all += count;
+            }
+            if (isPrimaryInbox) {
+                result.inbox = count;
+            }
         };
-        var counts = {};
-        var excludedFromTotal = [];
+        return result;
+    },
+
+    // Fastmail's own mailbox store, which push keeps up to date on every screen (Calendar, Settings...),
+    // not only while the mail sidebar is on screen. These are Fastmail internals: if they change, fall back.
+    getMailboxUnreadCountsFromStore: function() {
+        try {
+            var store = window.FM && FM.store;
+            var Mailbox = window.FM && FM.classes && FM.classes.Mailbox;
+            if (!store || !Mailbox) {
+                return null;
+            }
+            var mailboxes = store.getAll(Mailbox);
+            var length = mailboxes.get("length");
+            if (!length) {
+                return null;
+            }
+            var primaryAccountId = store.getPrimaryAccountIdForType(Mailbox);
+            var result = Fastmate.newUnreadCounts();
+            var foundInbox = false;
+            for (var i = 0; i < length; ++i) {
+                var mailbox = mailboxes.at(i);
+                var count = mailbox.get("badgeCount");
+                if (!Number.isFinite(count)) {
+                    return null; // Not the store we know
+                }
+                var role = mailbox.get("role");
+                var isPrimaryInbox = role === "inbox" && mailbox.get("accountId") === primaryAccountId;
+                foundInbox = foundInbox || isPrimaryInbox;
+                result.add(mailbox.get("displayName") || mailbox.get("name"), role, count, isPrimaryInbox);
+            }
+            return foundInbox ? result : null;
+        } catch (e) {
+            return null;
+        }
+    },
+
+    // The folder list in the sidebar, which only exists on mail screens
+    getMailboxUnreadCountsFromSidebar: function() {
+        var mailboxes = document.getElementsByClassName("v-MailboxSource");
+        var roles = ["inbox", "drafts", "scheduled", "junk", "trash"];
+        var result = Fastmate.newUnreadCounts();
+        var foundInbox = false;
         for (var i = 0; i < mailboxes.length; ++i) {
             var mailbox = mailboxes[i];
-            // Drafts and Scheduled hold mail you haven't sent yet, so they never count
-            if (hasRole(mailbox, ["drafts", "scheduled"])) {
-                continue;
-            }
             var labelElement = mailbox.getElementsByClassName("app-source-name")[0];
             if (!labelElement) {
                 continue;
             }
+            var role = roles.find(function(role) { return mailbox.classList.contains("v-MailboxSource--" + role); }) || null;
             var badgeElement = mailbox.getElementsByClassName("v-MailboxSource-badge")[0];
-            var name = labelElement.textContent.trim();
             var count = 0;
             if (badgeElement) {
                 var c = parseInt(badgeElement.textContent.replace(/[^0-9]/g, ""), 10);
                 count = isNaN(c) ? 0 : c;
             }
-            counts[name] = count;
-            // Spam and Trash are left out of the all-folders count, but can still be chosen as specific folders
-            if (hasRole(mailbox, ["junk", "trash"])) {
-                excludedFromTotal.push(name);
-            }
+            var isPrimaryInbox = role === "inbox" && !foundInbox;
+            foundInbox = foundInbox || isPrimaryInbox;
+            result.add(labelElement.textContent.trim(), role, count, isPrimaryInbox);
         }
-        return { counts: counts, excludedFromTotal: excludedFromTotal };
+        return foundInbox ? result : null;
+    },
+
+    // Sends the unread counts to the app when they change. Called on DOM changes and on a timer, because
+    // the store can change on screens whose DOM doesn't. On the login page (signed out) the counts are zero.
+    // Otherwise it sends nothing when no folders can be found, so the app keeps the last counts.
+    lastUnreadCounts: null,
+
+    sendUnreadCountsIfChanged: function() {
+        // Signed out: zero, even if Fastmail still holds the old folder list
+        var result = /^\/log(in|out)\b/.test(location.pathname) ? Fastmate.newUnreadCounts() : Fastmate.getMailboxUnreadCounts();
+        if (!result) {
+            return;
+        }
+        var message = { counts: result.counts, all: result.all, inbox: result.inbox };
+        var json = JSON.stringify(message);
+        if (json === Fastmate.lastUnreadCounts) {
+            return;
+        }
+        Fastmate.lastUnreadCounts = json;
+        window.webkit.messageHandlers.UnreadCounts.postMessage(message);
     },
 
     notifications: {}, // notification ID -> the page's Notification object, until clicked or closed
@@ -91,6 +163,7 @@ var Fastmate = {
         Fastmate.documentDidChangeTimer = setTimeout(function() {
             Fastmate.documentDidChangeTimer = null;
             window.webkit.messageHandlers.DocumentDidChange.postMessage(null);
+            Fastmate.sendUnreadCountsIfChanged();
             Fastmate.addLinkMouseListeners();
         }, 300);
     },
@@ -235,3 +308,4 @@ var config = {
     subtree: true,
 };
 DOMObserver.observe(document.body, config);
+setInterval(Fastmate.sendUnreadCountsIfChanged, 2000);
