@@ -6,6 +6,18 @@
         <description>Fastmate updates</description>
         <language>en</language>
         <item>
+            <title>Version 1.11.3</title>
+            <pubDate>Thu, 31 Dec 2026 21:41:45 GMT</pubDate>
+            <sparkle:version>5</sparkle:version>
+            <sparkle:shortVersionString>1.11.3</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+            <link>https://github.com/rosebled/fastmate/releases/tag/v1.11.3</link>
+            <description sparkle:format="markdown"><![CDATA[## What's fixed
+
+- **Smoother scrolling:** Fastmate no longer runs its own background checks (toolbar color, unread counts) while you scroll the message list, and no longer redraws the window when its color hasn't changed.]]></description>
+            <enclosure url="https://github.com/rosebled/fastmate/releases/download/v1.11.3/Fastmate-1.11.3.zip" sparkle:edSignature="gw4vWwLcWzJ2Gpn1H9KWNj+y2x36KkDDGfYlgqPXebYsMufbLfclcsksZ+1odeA2YQOXfR061Id/p9R05sZSCA==" length="1939180" type="application/octet-stream"/>
+        </item>
+        <item>
             <title>Version 1.11.2</title>
             <pubDate>Sun, 27 Dec 2026 05:21:55 GMT</pubDate>
             <sparkle:version>4</sparkle:version>
