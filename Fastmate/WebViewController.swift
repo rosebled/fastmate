@@ -158,6 +158,8 @@ class WebViewController: NSViewController {
     }
 
     private func setWindowBackgroundColor(_ color: NSColor) {
+        // Called after every page change: saving resets the window's color and redraws it
+        guard color != UserDefaults.standard.lastUsedWindowColor else { return }
         let colorData = try? NSKeyedArchiver.archivedData(withRootObject: color, requiringSecureCoding: true)
         UserDefaults.standard.set(colorData, forKey: #keyPath(UserDefaults.lastUsedWindowColor))
         view.window?.backgroundColor = color

@@ -153,19 +153,39 @@ var Fastmate = {
         document.getElementById("v67").style.maxWidth = "100%";
     },
 
-    // Fastmail's DOM changes constantly; tell the app at most every 300 ms
+    // Fastmail's DOM changes constantly (the message list adds and removes rows as it scrolls).
+    // Tell the app once the page has been quiet for 300 ms, at most 2 s after the first change,
+    // and never mid-scroll: this work runs on the main thread and makes WebKit's scrolling hitch.
     documentDidChangeTimer: null,
+    documentDidChangeFirstTime: 0,
+    lastScrollTime: -Infinity,
+
+    isScrolling: function() {
+        return performance.now() - Fastmate.lastScrollTime < 300;
+    },
 
     documentDidChange: function() {
-        if (Fastmate.documentDidChangeTimer !== null) {
+        var now = performance.now();
+        if (Fastmate.documentDidChangeTimer === null) {
+            Fastmate.documentDidChangeFirstTime = now;
+        } else if (now - Fastmate.documentDidChangeFirstTime >= 2000) {
+            return; // Past the 2 s limit: let the pending timer fire instead of pushing it back
+        } else {
+            clearTimeout(Fastmate.documentDidChangeTimer);
+        }
+        var delay = Fastmate.isScrolling() ? 300 : Math.min(300, Fastmate.documentDidChangeFirstTime + 2000 - now);
+        Fastmate.documentDidChangeTimer = setTimeout(Fastmate.documentDidChangeTimerFired, delay);
+    },
+
+    documentDidChangeTimerFired: function() {
+        if (Fastmate.isScrolling()) {
+            Fastmate.documentDidChangeTimer = setTimeout(Fastmate.documentDidChangeTimerFired, 300);
             return;
         }
-        Fastmate.documentDidChangeTimer = setTimeout(function() {
-            Fastmate.documentDidChangeTimer = null;
-            window.webkit.messageHandlers.DocumentDidChange.postMessage(null);
-            Fastmate.sendUnreadCountsIfChanged();
-            Fastmate.addLinkMouseListeners();
-        }, 300);
+        Fastmate.documentDidChangeTimer = null;
+        window.webkit.messageHandlers.DocumentDidChange.postMessage(null);
+        Fastmate.sendUnreadCountsIfChanged();
+        Fastmate.addLinkMouseListeners();
     },
 
     // Adds mouse enter/exit listeners to all <a> elements inside the e-mail message body
@@ -308,4 +328,11 @@ var config = {
     subtree: true,
 };
 DOMObserver.observe(document.body, config);
-setInterval(Fastmate.sendUnreadCountsIfChanged, 2000);
+// Scroll events don't bubble, so listen in the capture phase to see any element scrolling.
+// Passive, so WebKit can keep scrolling off the main thread.
+document.addEventListener('scroll', function() { Fastmate.lastScrollTime = performance.now(); }, { capture: true, passive: true });
+setInterval(function() {
+    if (!Fastmate.isScrolling()) {
+        Fastmate.sendUnreadCountsIfChanged();
+    }
+}, 2000);
